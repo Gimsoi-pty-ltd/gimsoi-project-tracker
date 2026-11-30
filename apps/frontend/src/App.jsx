@@ -20,9 +20,14 @@ const ForgotEmailPage = lazy(
 );
 
 // ─── DASHBOARD ─────────────────────────────
-const Dashboard = lazy(() => import("./Pages/LogInOut-flow/Dashboard"));
+const ProjectIntelligence = lazy(
+  () => import("./Pages/Project-Management/ProjectIntelligence")
+);
 
 // ─── DASHBOARD LAYOUT ─────────────────────────────
+const Dashboard = lazy(
+  () => import("./Pages/LogInOut-flow/Dashboard")
+);
 import DashboardLayout from "./Layouts/DashboardLayout";
 
 // Tasks
@@ -229,6 +234,19 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* Project Intelligence */}
+        <Route
+            path="/project-intelligence"
+            element={
+            <ProtectedRoute permission="VIEW_ANALYTICS">
+            <DashboardLayout>
+            <ProjectIntelligence />
+            </DashboardLayout>
+            </ProtectedRoute>
+             }
+           />
+
+          
 
           {/* Tasks Group */}
           <Route

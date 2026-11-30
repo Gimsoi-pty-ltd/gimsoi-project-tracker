@@ -93,11 +93,7 @@ const DashboardCards = () => {
           </div>
         )}
 
-        {dashboardLoading && (
-          <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
-            <LoadingSpinner size="sm" message="Updating sprint…" />
-          </div>
-        )}
+        
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <TotalTasks />

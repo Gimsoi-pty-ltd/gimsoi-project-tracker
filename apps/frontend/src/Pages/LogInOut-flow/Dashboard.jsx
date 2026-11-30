@@ -7,7 +7,6 @@ import FocusNotification from "../../Components/FocusToday/FocusNotification";
 const Dashboard = () => {
     return (
          <>
-        <FocusNotification />
         <DashboardCards />
          </>
     );
