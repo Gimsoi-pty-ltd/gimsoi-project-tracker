@@ -40,6 +40,7 @@ router.post('/metrics', writeLimiter, verifyToken, authorize('VIEW_ANALYTICS'), 
  */
 router.get('/team', readLimiter, verifyToken, authorize('VIEW_ANALYTICS'), validate(teamAnalyticsSchema, 'query'), getTeamPerformanceHandler);
 
+router.get('/project-health/:projectId', readLimiter, verifyToken, requireAnyRole(['ADMIN', 'PM']), getProjectHealthHandler);
 /**
  * @swagger
  * /api/analytics/project-health/{projectId}:
