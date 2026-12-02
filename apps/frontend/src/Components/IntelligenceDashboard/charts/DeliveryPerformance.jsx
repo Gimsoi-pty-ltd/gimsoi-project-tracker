@@ -1,68 +1,189 @@
+import {  ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, } from "recharts";
 
-import { BarChart3, Clock3, TrendingUp } from "lucide-react";
+// Sample data based on the Sprint 5 design reference.
+// Intermediate values are visual approximations.
+const deliveryPerformanceData = [
+  { sprint: "Sprint 19", actual: 32, plan: 40 },
+  { sprint: "Sprint 20", actual: 78, plan: 88 },
+  { sprint: "Sprint 21", actual: 118, plan: 132 },
+  { sprint: "Sprint 22", actual: 170, plan: 184 },
+  { sprint: "Sprint 23", actual: 228, plan: 240 },
+  { sprint: "Sprint 24", actual: 284, plan: 300 },
+];
+
+const TOTAL_TASKS = 320;
 
 const DeliveryPerformance = () => {
+  const completedTasks =
+    deliveryPerformanceData[deliveryPerformanceData.length - 1].actual;
+
   return (
-    <section className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+    <section className="flex h-full min-h-[260px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
+
+      {/* HEADER */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+
         <div>
-          <h2 className="text-base font-semibold text-[#002D62]">
-            Delivery Performance
+          <h2 className="text-base font-semibold text-[#2563EB]">
+            Delivery performance
           </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            An overview of project delivery progress
+
+          <p className="mt-1 text-xs text-gray-500">
+            Cumulative tasks completed · last 6 sprints
           </p>
         </div>
 
-        <div className="rounded-xl bg-blue-50 p-3 text-[#002D62]">
-          <BarChart3 size={24} />
+        {/* COMPLETED TASKS */}
+        <div className="flex items-baseline gap-2">
+          <span className="text-3xl font-bold text-[#002D62]">
+            {completedTasks}
+          </span>
+
+          <span className="text-xs text-gray-500">
+            / {TOTAL_TASKS} tasks
+          </span>
         </div>
       </div>
 
-      {/* Status */}
-      <div className="mt-5">
-        <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
-          <Clock3 size={14} />
-          Awaiting backend data
-        </span>
-      </div>
+      {/* CHART LEGEND */}
+      <div className="mt-4 flex justify-end gap-6 text-xs text-gray-500">
 
-      {/* Chart placeholder */}
-      <div className="mt-5 flex min-h-56 flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
-        <div className="mb-4 rounded-full bg-blue-50 p-4 text-[#002D62]">
-          <TrendingUp size={28} />
+        <div className="flex items-center gap-2">
+          <span className="h-0.5 w-5 bg-blue-600" />
+          Actual
         </div>
 
-        <h3 className="text-sm font-semibold text-gray-700">
-          Delivery insights coming soon
-        </h3>
-
-        <p className="mt-2 max-w-sm text-xs leading-5 text-gray-500">
-          Project completion rates, delivery trends and performance comparisons
-          will be displayed here once the backend data is available.
-        </p>
-
-        {/* Decorative chart bars */}
-        <div className="mt-6 flex h-12 items-end gap-2 opacity-40">
-          <div className="h-5 w-5 rounded-t bg-blue-300" />
-          <div className="h-8 w-5 rounded-t bg-blue-400" />
-          <div className="h-6 w-5 rounded-t bg-blue-300" />
-          <div className="h-10 w-5 rounded-t bg-blue-500" />
-          <div className="h-7 w-5 rounded-t bg-blue-400" />
-          <div className="h-11 w-5 rounded-t bg-blue-600" />
+        <div className="flex items-center gap-2">
+          <span className="w-5 border-t-2 border-dashed border-blue-300" />
+          Plan
         </div>
+
       </div>
 
-      {/* Footer */}
-      <div className="mt-5 border-t border-gray-100 pt-3">
-        <p className="text-xs font-medium text-gray-400">
-          DATA STATUS
-        </p>
-        <p className="mt-1 text-xs text-gray-500">
-          Waiting for delivery performance metrics
-        </p>
+      {/* ACTUAL VS PLAN CHART */}
+      <div
+        className="mt-3 min-h-[180px] flex-1"
+        role="img"
+        aria-label="Actual versus planned cumulative task completion across Sprint 19 to Sprint 24"
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart
+            data={deliveryPerformanceData}
+            margin={{
+              top: 8,
+              right: 16,
+              left: -12,
+              bottom: 0,
+            }}
+          >
+
+            <defs>
+              <linearGradient
+                id="deliveryAreaGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop
+                  offset="0%"
+                  stopColor="#2563EB"
+                  stopOpacity={0.12}
+                />
+
+                <stop
+                  offset="100%"
+                  stopColor="#2563EB"
+                  stopOpacity={0.04}
+                />
+              </linearGradient>
+            </defs>
+
+            <CartesianGrid
+              stroke="#DBE4F0"
+              vertical={false}
+            />
+
+            <XAxis
+              dataKey="sprint"
+              tick={{
+                fontSize: 10,
+                fill: "#64748B",
+              }}
+              axisLine={{
+                stroke: "#111827",
+              }}
+              tickLine={false}
+              interval={0}
+              dy={8}
+            />
+
+            <YAxis
+              domain={[0, 300]}
+              ticks={[0, 100, 200, 300]}
+              tick={{
+                fontSize: 10,
+                fill: "#64748B",
+              }}
+              axisLine={false}
+              tickLine={false}
+            />
+
+            <Tooltip
+              contentStyle={{
+                borderRadius: "8px",
+                border: "1px solid #E2E8F0",
+                fontSize: "12px",
+              }}
+              formatter={(value, name) => [
+                `${value} tasks`,
+                name === "actual" ? "Actual" : "Plan",
+              ]}
+            />
+
+            {/* AREA UNDER ACTUAL PERFORMANCE */}
+            <Area
+              type="monotone"
+              dataKey="actual"
+              stroke="none"
+              fill="url(#deliveryAreaGradient)"
+              isAnimationActive={false}
+            />
+
+            {/* PLANNED PERFORMANCE */}
+            <Line
+              type="monotone"
+              dataKey="plan"
+              stroke="#93B4F4"
+              strokeWidth={2}
+              strokeDasharray="5 4"
+              dot={false}
+              activeDot={{ r: 4 }}
+              isAnimationActive={false}
+            />
+
+            {/* ACTUAL PERFORMANCE */}
+            <Line
+              type="monotone"
+              dataKey="actual"
+              stroke="#2563EB"
+              strokeWidth={3}
+              dot={{
+                r: 3,
+                fill: "#2563EB",
+                strokeWidth: 0,
+              }}
+              activeDot={{
+                r: 5,
+                fill: "#2563EB",
+              }}
+              isAnimationActive={false}
+            />
+
+          </ComposedChart>
+        </ResponsiveContainer>
       </div>
+
     </section>
   );
 };
