@@ -125,6 +125,12 @@ model Project {
   members         ProjectMember[]
   labels          Label[]
 
+  // --- NEW FIELDS FOR SPRINT 5 SPEC (GM-AI-001 v2.0) ---
+  availableCapacity    Float?    // C - Available Capacity
+  assignedEffort       Float?    // E - Assigned Effort
+  riskScore            Float?    // Calculated Risk Score (0-100)
+  baselineDurationDays Int?      // For Timeline Consumption formula
+
   @@index([clientId])
   @@index([name])
 }
@@ -323,5 +329,20 @@ model Notification {
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  @@index([userId])
+}
+
+// --- NEW ALERT MODEL FOR SPRINT 5 ---
+model Alert {
+  id        String   @id @default(uuid())
+  type      String   // "ESCALATION", "RESOURCE", "DEADLINE"
+  severity  String   // "HIGH", "MEDIUM", "LOW"
+  message   String
+  isRead    Boolean  @default(false)
+  projectId String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
   @@index([userId])
 }

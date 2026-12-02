@@ -10,6 +10,7 @@ import { validatePriority } from "../utils/validators.js";
 import { assertProjectMembership, requireProjectMembership } from "../utils/membership.js";
 import { logActivity } from "./activity.service.js";
 import * as phaseService from "./phase.service.js";
+import { createNotification } from "../controllers/notification.controller.js";
 
 // State machine for task status transitions. Empty array = terminal state.
 export const ALLOWED_TRANSITIONS = {
@@ -193,7 +194,23 @@ export const createTask = async ({ taskData, context, requestingUser }) => {
                 newValue: { title, status: TASK_STATUS.TODO }
             });
         }
+        
+        // Notify Assignee if assigned
+        if (assigneeId) {
+            try {
+                await createNotification(
+                     assigneeId,
+                      "Task Assigned",
+                       `You have been assigned task "${task.title}"`,
+                        "TASK_ASSIGNED"
+                    );
+                 } catch (error) {
+                console.error("Failed to create assignment notification:", error);
+                }
+        }
 
+
+        
         return validateTaskShape(task);
     } catch (err) { 
         throw handlePrismaError(err);
