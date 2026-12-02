@@ -22,6 +22,8 @@ import activityRoutes from "./routes/activity.route.js";
 import zohoRoutes from "./routes/zoho.route.js";
 import employeeRoutes from "./routes/employee.route.js";
 import notificationRoutes from "./routes/notification.route.js";
+import alertRoutes from "./routes/alert.route.js";
+import escalationRoutes from "./routes/escalation.route.js";
 
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
@@ -118,6 +120,8 @@ app.use("/api/activity", activityRoutes);
 app.use("/api/zoho", zohoRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/alerts", alertRoutes);
+app.use("/api/escalations", escalationRoutes);
 
 app.use(csrfProtection);
 
