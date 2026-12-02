@@ -1,4 +1,3 @@
-
 import React from "react";
 
 import DashboardSidebar from "../../Components/IntelligenceDashboard/sidebar/DashboardSidebar";
@@ -12,13 +11,18 @@ import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metr
 import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/milestones/UpcomingMilestones";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
+import ProjectIntelligenceSidebar from "../../Components/IntelligenceDashboard/sidebar/projectIntelligenceSidebar";
 
 const ProjectIntelligence = () => {
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#F8FAFC] flex ">
+      <div className="fixed left-0 top-0 z-40 h-screen w-64">
+        <ProjectIntelligenceSidebar />
+      </div>
+
       <main
         id="overview"
-        className="mx-auto w-full max-w-[1920px] space-y-8 p-4 sm:p-6 lg:p-8"
+        className="ml-64 w-full flex-1 max-w-[1920px] space-y-8 p-4 sm:p-6 lg:p-8"
       >
         <DashboardHeader />
 
@@ -26,13 +30,11 @@ const ProjectIntelligence = () => {
 
         {/* LEFT SIDEBAR + RIGHT DASHBOARD */}
         <div className="flex items-start gap-6">
-
           {/* LEFT INTELLIGENCE MENU */}
           <DashboardSidebar />
 
           {/* RIGHT DASHBOARD CONTENT */}
           <div className="min-w-0 flex-1 space-y-8">
-
             {/* ROW 1: PROJECT INTELLIGENCE */}
             <section id="project-health" className="space-y-4">
               <div>
@@ -40,7 +42,8 @@ const ProjectIntelligence = () => {
                   Project Intelligence
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Understand the health, risk and expected delivery of your projects.
+                  Understand the health, risk and expected delivery of your
+                  projects.
                 </p>
               </div>
 
@@ -92,7 +95,6 @@ const ProjectIntelligence = () => {
 
               <ProjectPortfolio />
             </section>
-
           </div>
         </div>
       </main>
