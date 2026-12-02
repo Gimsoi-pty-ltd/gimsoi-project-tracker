@@ -8,9 +8,9 @@ import HealthMetrics from "./HealthMetrics";
 export default function ProjectHealthPanel() {
   const { user } = useAuthStore();
 
-  console.log("Logged-in user:", user);
+  // console.log("Logged-in user:", user);
 
-  console.log("User role:", user?.role);
+  // console.log("User role:", user?.role);
 
   const userRole = user?.role?.toLowerCase().replace(/_/g, " ");
 
@@ -26,8 +26,8 @@ export default function ProjectHealthPanel() {
 
   const setCurrentProject = useProjectStore((state) => state.setCurrentProject);
 
-  console.log("Current project:", currentProject);
-  console.log("Current project ID:", currentProject?.id);
+  // console.log("Current project:", currentProject);
+  // console.log("Current project ID:", currentProject?.id);
 
   const [healthData, setHealthData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -75,17 +75,18 @@ export default function ProjectHealthPanel() {
       // Save the selected project in Zustand
       setCurrentProject(project);
 
-      console.log("Selected project:", project);
-      console.log("Selected project ID:", project.id);
+      // console.log("Selected project:", project);
+      // console.log("Selected project ID:", project.id);
 
       // Fetch project progress
       const progress = await getProjectProgress(project.id);
 
-      console.log("Received project health data:", progress);
+      // console.log("Received project health data:", progress);
 
       setHealthData(progress);
     } catch (err) {
-      console.error("Error fetching project health:", err);
+      // console.error("Error fetching project health:", err);
+      console.log("Health data passed to metrics:", progress);
 
       setError(
         err.response?.data?.message ||
