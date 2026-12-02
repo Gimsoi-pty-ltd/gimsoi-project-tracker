@@ -22,7 +22,7 @@ import activityRoutes from "./routes/activity.route.js";
 import zohoRoutes from "./routes/zoho.route.js";
 import employeeRoutes from "./routes/employee.route.js";
 import notificationRoutes from "./routes/notification.route.js";
-
+import intelligenceRoutes from "./routes/intelligence.route.js";
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
@@ -111,6 +111,7 @@ app.use("/api/sprints", sprintRoutes);
 app.use("/api/phases", phaseRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api", intelligenceRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/labels", labelRoutes);
