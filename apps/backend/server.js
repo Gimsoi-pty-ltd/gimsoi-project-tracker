@@ -22,13 +22,9 @@ import activityRoutes from "./routes/activity.route.js";
 import zohoRoutes from "./routes/zoho.route.js";
 import employeeRoutes from "./routes/employee.route.js";
 import notificationRoutes from "./routes/notification.route.js";
-<<<<<<< HEAD
 import alertRoutes from "./routes/alert.route.js";
 import escalationRoutes from "./routes/escalation.route.js";
-
-=======
 import intelligenceRoutes from "./routes/intelligence.route.js";
->>>>>>> 3292de824ae62e1f5845d0f382edef6e0aea1285
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
