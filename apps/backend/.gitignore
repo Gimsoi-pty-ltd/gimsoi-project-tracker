@@ -23,7 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .env
-
+*.zip
 /lib/generated/prisma
 
 # Zoho Catalyst — deployment config & credentials (never commit these)
