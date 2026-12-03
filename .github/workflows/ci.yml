@@ -192,6 +192,7 @@ jobs:
         run: >
           catalyst deploy appsail
           --project ${{ secrets.CATALYST_PROJECT_ID_PROD }}
+          --org ${{ secrets.CATALYST_ORG }}
           --token ${{ secrets.CATALYST_TOKEN }}
 
       - name: Deploy Frontend (Web Client)
@@ -201,4 +202,5 @@ jobs:
           cd ../..
           catalyst deploy --only client \
             --project ${{ secrets.CATALYST_PROJECT_ID_PROD }} \
+            --org ${{ secrets.CATALYST_ORG }} \
             --token ${{ secrets.CATALYST_TOKEN }}
