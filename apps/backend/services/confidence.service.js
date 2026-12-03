@@ -1,4 +1,24 @@
 import prisma from "../lib/prisma.js";
+import { getProjectDataQuality } from "./dataQuality.service.js"; // Fixed import path
+import { NotFoundError } from "../utils/errors.js";
+
+// Helper function for Freshness (Section 9.1)
+function calculateFreshness(lastUpdated) {
+  const hours = (Date.now() - new Date(lastUpdated)) / (1000 * 60 * 60);
+  
+  if (hours <= 24) return 100;
+  if (hours >= 168) return 0;
+  
+  return ((168 - hours) / (168 - 24)) * 100;
+}
+
+// Helper function for Rating Classification (Section 9.2)
+function getConfidenceLevel(score) {
+  if (score >= 80) return "HIGH";
+  if (score >= 75) return "MEDIUM_VERIFY";
+  if (score >= 60) return "MEDIUM_RESTRICTED";
+  return "LOW_HOLD";
+}
 
 export const calculateProjectConfidence = async (projectId) => {
   const project = await prisma.project.findUnique({
@@ -6,29 +26,17 @@ export const calculateProjectConfidence = async (projectId) => {
     include: {
       tasks: true,
       sprints: true,
-      client: true,
     },
   });
 
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new NotFoundError("Project not found");
 
   const checks = [];
-  let totalScore = 0;
 
   // --- CHECK 1: Completeness % (Weight: 40%) ---
-  // We check 4 mandatory fields. Each is worth 25% of the completeness score.
-  let populatedFields = 0;
-  const requiredFields = [
-    project.description, 
-    project.startDate, 
-    project.endDate, 
-    project.clientId
-  ];
-  
-  requiredFields.forEach(field => { if (field) populatedFields++; });
-  
-  const completenessPercentage = (populatedFields / requiredFields.length) * 100;
-  const completenessScore = (completenessPercentage / 100) * 40; // Max 40 points
+  const qualityData = await getProjectDataQuality(projectId);
+  const completenessPercentage = qualityData.qualityScore; 
+  const completenessScore = (completenessPercentage / 100) * 40;
 
   checks.push({
     name: "Completeness",
@@ -37,25 +45,13 @@ export const calculateProjectConfidence = async (projectId) => {
     status: completenessPercentage === 100 ? "PASS" : "WARNING",
     message: completenessPercentage === 100 
       ? "All required project details are filled." 
-      : `Missing ${requiredFields.length - populatedFields} required field(s).`
+      : `Missing ${qualityData.missingFieldCount} required field(s).`
   });
-  totalScore += completenessScore;
 
   // --- CHECK 2: Freshness % (Weight: 25%) ---
-  // ≤ 24h = 100%, decaying linearly to 0% at ≥ 168h (7 days).
+  const freshnessPercentage = calculateFreshness(project.updatedAt);
+  const freshnessScore = (freshnessPercentage / 100) * 25;
   const hoursSinceUpdate = (new Date() - new Date(project.updatedAt)) / (1000 * 60 * 60);
-  
-  let freshnessPercentage = 0;
-  if (hoursSinceUpdate <= 24) {
-    freshnessPercentage = 100;
-  } else if (hoursSinceUpdate >= 168) {
-    freshnessPercentage = 0;
-  } else {
-    // Linear decay between 24h and 168h
-    freshnessPercentage = 100 - ((hoursSinceUpdate - 24) / (168 - 24)) * 100;
-  }
-  
-  const freshnessScore = (freshnessPercentage / 100) * 25; // Max 25 points
 
   checks.push({
     name: "Freshness",
@@ -64,18 +60,12 @@ export const calculateProjectConfidence = async (projectId) => {
     status: freshnessPercentage >= 80 ? "PASS" : "WARNING",
     message: `Data is ${hoursSinceUpdate.toFixed(1)} hours old.`
   });
-  totalScore += freshnessScore;
 
   // --- CHECK 3: Consistency % (Weight: 20%) ---
-  // Cross-field integrity checks: Valid dates, tasks exist and are assigned.
   let consistencyPercentage = 0;
-  
-  // Rule A: Start Date must be before End Date (50% of this check)
   if (project.startDate && project.endDate && project.startDate <= project.endDate) {
     consistencyPercentage += 50;
   }
-
-  // Rule B: Tasks exist and at least 50% are assigned (50% of this check)
   if (project.tasks.length > 0) {
     const assignedTasks = project.tasks.filter(t => t.assigneeId !== null).length;
     if (assignedTasks / project.tasks.length >= 0.5) {
@@ -83,8 +73,7 @@ export const calculateProjectConfidence = async (projectId) => {
     }
   }
 
-  const consistencyScore = (consistencyPercentage / 100) * 20; // Max 20 points
-
+  const consistencyScore = (consistencyPercentage / 100) * 20;
   checks.push({
     name: "Consistency",
     score: Number(consistencyScore.toFixed(2)),
@@ -94,16 +83,13 @@ export const calculateProjectConfidence = async (projectId) => {
       ? "Dates are valid and tasks are assigned." 
       : "Inconsistent dates or unassigned tasks detected."
   });
-  totalScore += consistencyScore;
 
   // --- CHECK 4: Traceability % (Weight: 15%) ---
-  // Percentage of data points linked to verified DB keys.
   let traceabilityPercentage = 0;
-  if (project.clientId) traceabilityPercentage += 50; // Linked to client
-  if (project.sprints.length > 0) traceabilityPercentage += 50; // Linked to sprints
+  if (project.clientId) traceabilityPercentage += 50; 
+  if (project.sprints.length > 0) traceabilityPercentage += 50; 
 
-  const traceabilityScore = (traceabilityPercentage / 100) * 15; // Max 15 points
-
+  const traceabilityScore = (traceabilityPercentage / 100) * 15;
   checks.push({
     name: "Traceability",
     score: Number(traceabilityScore.toFixed(2)),
@@ -113,13 +99,10 @@ export const calculateProjectConfidence = async (projectId) => {
       ? "Fully linked to client and sprints." 
       : "Missing client or sprint links."
   });
-  totalScore += traceabilityScore;
 
-  // --- RATING CLASSIFICATION (GM-AI-001 Section 9.2) ---
-  let rating = "Low (Hold)";
-  if (totalScore >= 80) rating = "High Confidence";
-  else if (totalScore >= 75) rating = "Medium (Verify)";
-  else if (totalScore >= 60) rating = "Medium (Restricted)";
+  // --- TOTAL & RATING ---
+  const totalScore = completenessScore + freshnessScore + consistencyScore + traceabilityScore;
+  const rating = getConfidenceLevel(totalScore);
 
   return {
     projectId: project.id,
