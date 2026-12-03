@@ -25,12 +25,7 @@ import notificationRoutes from "./routes/notification.route.js";
 import alertRoutes from "./routes/alert.route.js";
 import escalationRoutes from "./routes/escalation.route.js";
 import intelligenceRoutes from "./routes/intelligence.route.js";
-<<<<<<< HEAD
-import confidenceRoutes from "./routes/confidence.route.js"; // <-- ADDED
-=======
-import confidenceRoutes from "./routes/confidence.route.js"; 
-
->>>>>>> a3319a81f326d846b4cb885f3e0ff487f5535453
+import confidenceRoutes from "./routes/confidence.route.js";
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
