@@ -1,4 +1,8 @@
 import {  ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, } from "recharts";
+import { Info } from "lucide-react";
+import { useState } from "react";
+
+
 
 // Sample data based on the Sprint 5 design reference.
 // Intermediate values are visual approximations.
@@ -16,22 +20,44 @@ const TOTAL_TASKS = 320;
 const DeliveryPerformance = () => {
   const completedTasks =
     deliveryPerformanceData[deliveryPerformanceData.length - 1].actual;
-
+  const [showInfo, setShowInfo] = useState(false);
   return (
     <section className="flex h-full min-h-[260px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
 
       {/* HEADER */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+<div className="flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <div className="flex items-center gap-2">
+      <h2 className="text-base font-semibold text-[#2563EB]">
+        Delivery performance
+      </h2>
 
-        <div>
-          <h2 className="text-base font-semibold text-[#2563EB]">
-            Delivery performance
-          </h2>
+      <button
+        type="button"
+        onClick={() => setShowInfo((prev) => !prev)}
+        className="text-[#002D62] transition-colors hover:text-blue-500"
+        aria-label="Show delivery performance information"
+        aria-expanded={showInfo}
+      >
+        <Info size={17} />
+      </button>
+    </div>
 
-          <p className="mt-1 text-xs text-gray-500">
-            Cumulative tasks completed · last 6 sprints
-          </p>
-        </div>
+    <p className="mt-1 text-xs text-gray-500">
+      Cumulative tasks completed · last 6 sprints
+    </p>
+  </div>
+      {/* INFORMATION PANEL */}
+        {showInfo && (
+          <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-3">
+            <p className="text-xs leading-5 text-gray-600">
+              This card tracks cumulative task completion across the last six
+              sprints. It compares actual completed tasks against planned
+              completion to help monitor delivery progress and identify
+              performance gaps.
+            </p>
+          </div>
+      )}
 
         {/* COMPLETED TASKS */}
         <div className="flex items-baseline gap-2">
