@@ -3,7 +3,7 @@ import { Info } from "lucide-react";
 import { useState } from "react";
 
 
-const [showInfo, setShowInfo] = useState(false);
+
 // Sample data based on the Sprint 5 design reference.
 // Intermediate values are visual approximations.
 const deliveryPerformanceData = [
@@ -20,7 +20,7 @@ const TOTAL_TASKS = 320;
 const DeliveryPerformance = () => {
   const completedTasks =
     deliveryPerformanceData[deliveryPerformanceData.length - 1].actual;
-
+  const [showInfo, setShowInfo] = useState(false);
   return (
     <section className="flex h-full min-h-[260px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
 
