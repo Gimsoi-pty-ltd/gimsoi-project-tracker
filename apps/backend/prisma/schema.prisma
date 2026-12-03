@@ -128,6 +128,12 @@ model Project {
   alerts          Alert[]
   escalations     Escalation[]
 
+  // --- NEW FIELDS FOR SPRINT 5 SPEC (GM-AI-001 v2.0) ---
+  availableCapacity    Float?    // C - Available Capacity
+  assignedEffort       Float?    // E - Assigned Effort
+  riskScore            Float?    // Calculated Risk Score (0-100)
+  baselineDurationDays Int?      // For Timeline Consumption formula
+
   @@index([clientId])
   @@index([name])
 }
