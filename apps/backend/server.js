@@ -25,8 +25,8 @@ import notificationRoutes from "./routes/notification.route.js";
 import alertRoutes from "./routes/alert.route.js";
 import escalationRoutes from "./routes/escalation.route.js";
 import intelligenceRoutes from "./routes/intelligence.route.js";
-import intelligenceRoutes from "./routes/intelligence.route.js"; 
-import confidenceRoutes from "./routes/confidence.route.js"; // <-- ADDED
+import confidenceRoutes from "./routes/confidence.route.js"; 
+
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
@@ -111,12 +111,11 @@ app.use("/api/users", userRoutes);
 app.use("/api/tasks", tasksRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/projects", projectRoutes);
-app.use("/api/projects", confidenceRoutes); // <-- ADDED (Mounts /api/projects/:id/confidence)
+app.use("/api/projects", confidenceRoutes); // <-- Mounts /api/projects/:id/confidence
 app.use("/api/sprints", sprintRoutes);
 app.use("/api/phases", phaseRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/search", searchRoutes);
-app.use("/api", intelligenceRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/labels", labelRoutes);
