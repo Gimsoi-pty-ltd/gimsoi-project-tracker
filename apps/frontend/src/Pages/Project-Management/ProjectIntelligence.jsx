@@ -11,7 +11,8 @@ import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metr
 import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/milestones/UpcomingMilestones";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
-import ProjectIntelligenceSidebar from "../../Components/IntelligenceDashboard/sidebar/projectIntelligenceSidebar";
+import ProjectIntelligenceSidebar from "../../Components/projectIntelligenceSidebar";
+import OverallHealthCard from "../../Components/IntelligenceDashboard/metrics/OverallHealthCard";
 
 const ProjectIntelligence = () => {
   return (
@@ -49,6 +50,10 @@ const ProjectIntelligence = () => {
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <ProjectHealthCard />
+                {/* OVERALL HEALTH / AI SCORE */}
+                  <section id="overall-health" className="space-y-4">
+                  <OverallHealthCard />
+                  </section>
 
                 <div id="risk-analysis" className="min-w-0">
                   <RiskScoreCard />
