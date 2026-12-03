@@ -87,6 +87,7 @@ model User {
   projectMemberships ProjectMember[]
   activityLogs  ActivityLog[]
   notifications Notification[] // <-- ADDED THIS LINE
+  escalations   Escalation[]
 }
 
 model Client {
@@ -124,6 +125,8 @@ model Project {
   analytics       ProjectAnalytics?
   members         ProjectMember[]
   labels          Label[]
+  alerts          Alert[]
+  escalations     Escalation[]
 
   @@index([clientId])
   @@index([name])
@@ -324,4 +327,81 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+enum AlertCategory {
+  HEALTH
+  SCHEDULE
+  RISK
+  RESOURCE
+  MILESTONE
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum EscalationStatus {
+  PENDING
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model Alert {
+  id          String        @id @default(uuid())
+  projectId   String
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  message     String
+  category    AlertCategory
+  severity    AlertSeverity @default(MEDIUM)
+  status      AlertStatus   @default(OPEN)
+  metadata    String?
+  // Set while the alert is open; allows one open alert per project and condition.
+  openKey     String?       @unique
+  // The person a resource alert is about.
+  subjectUserId String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  escalations Escalation[]
+
+  @@index([projectId])
+  @@index([category])
+  @@index([severity])
+  @@index([status])
+}
+
+model Escalation {
+  id                String           @id @default(uuid())
+  alertId           String?
+  alert             Alert?           @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  projectId         String
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  targetRole        Role             @default(PM)
+  assignedToUserId  String?
+  assignedToUser    User?            @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  status            EscalationStatus @default(PENDING)
+  reason            String
+  notes             String?
+  escalatedByUserId String
+  // Set to the alert id while unresolved; allows one unresolved escalation per alert.
+  openKey           String?          @unique
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([projectId])
+  @@index([alertId])
+  @@index([targetRole])
+  @@index([status])
+  @@index([assignedToUserId])
 }
