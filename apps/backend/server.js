@@ -25,7 +25,11 @@ import notificationRoutes from "./routes/notification.route.js";
 import alertRoutes from "./routes/alert.route.js";
 import escalationRoutes from "./routes/escalation.route.js";
 import intelligenceRoutes from "./routes/intelligence.route.js";
+
 import confidenceRoutes from "./routes/confidence.route.js";
+
+import dataQualityRoutes from "./routes/dataQuality.route.js";
+//(feat: implement data quality validation service)
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
@@ -115,6 +119,10 @@ app.use("/api/sprints", sprintRoutes);
 app.use("/api/phases", phaseRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/search", searchRoutes);
+
+app.use("/api", intelligenceRoutes);
+app.use("/api", dataQualityRoutes);
+// (feat: implement data quality validation service)
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/labels", labelRoutes);
