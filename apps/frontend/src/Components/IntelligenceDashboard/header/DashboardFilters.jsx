@@ -38,11 +38,23 @@ const ORIGINAL_PROJECTS = [
 
 const DEFAULT_SPRINTS = [
   "Sprint 24 · 16–29 Nov",
-  "Sprint 24 · 18–29 Nov",
 ];
 
 const getCurrentReportingPeriod = () =>
   new Date().toLocaleString("en-GB", { month: "long", year: "numeric" });
+
+const startsWithQuery = (value, query) => {
+  if (!value || !query) return false;
+  const text = String(value).trim().toLowerCase();
+  if (!text) return false;
+
+  if (text.startsWith(query)) return true;
+
+  return text
+    .split(/[\s\-_/#]+/)
+    .filter(Boolean)
+    .some((part) => part.startsWith(query));
+};
 
 const DashboardFilters = ({
   projects,
@@ -56,6 +68,7 @@ const DashboardFilters = ({
   onSearchChange,
   reportingPeriod,
   badgeText = "ILLUSTRATIVE DATA",
+  onNavigate,
 }) => {
   const [internalProject, setInternalProject] = useState(
     selectedProject ?? "All Projects"
@@ -77,11 +90,18 @@ const DashboardFilters = ({
         ? projects
         : ORIGINAL_PROJECTS;
 
-    return source.map((item, idx) =>
-      typeof item === "string"
+    return source.map((item, idx) => {
+      const fallbackName = `Project ${idx + 1}`;
+      const rawName =
+        typeof item === "string"
+          ? item
+          : item.name ?? item.projectName ?? item.title ?? fallbackName;
+      const derivedSlug = rawName.toLowerCase().replace(/\s+/g, "-");
+
+      return typeof item === "string"
         ? {
-            id: item.toLowerCase().replace(/\s+/g, "-"),
-            slug: item.toLowerCase().replace(/\s+/g, "-"),
+            id: derivedSlug,
+            slug: derivedSlug,
             name: item,
             owner: "",
             status: "",
@@ -90,48 +110,30 @@ const DashboardFilters = ({
             path: "",
           }
         : {
-            id: String(
-              item.id ??
-                item._id ??
-                item.slug ??
-                (item.name || item.projectName || `project-${idx}`)
-                  .toLowerCase()
-                  .replace(/\s+/g, "-")
-            ),
-            slug:
-              item.slug ??
-              item.id ??
-              (item.name || item.projectName || `project-${idx}`)
-                .toLowerCase()
-                .replace(/\s+/g, "-"),
-            name:
-              item.name ??
-              item.projectName ??
-              item.title ??
-              `Project ${idx + 1}`,
+            id: String(item.id ?? item._id ?? item.slug ?? derivedSlug),
+            slug: item.slug ?? item.id ?? derivedSlug,
+            name: rawName,
             owner: item.owner?.name ?? item.owner ?? item.client ?? "",
             status: item.status ?? "",
             sprint: item.sprint ?? "",
             progress: item.progress ?? null,
             path: item.path ?? item.href ?? "",
-          }
-    );
+          };
+    });
   }, [projects]);
 
   const availableSprints =
     Array.isArray(sprints) && sprints.length > 0 ? sprints : DEFAULT_SPRINTS;
 
-  // Matches Project Name, Owner/Client, Status, or Sprint (plus real backend ID if present)
   const matchingResults = useMemo(() => {
     const q = activeSearch.trim().toLowerCase();
     if (!q) return [];
     return normalizedProjects.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.owner.toLowerCase().includes(q) ||
-        p.status.toLowerCase().includes(q) ||
-        p.sprint.toLowerCase().includes(q) ||
-        String(p.id).toLowerCase().includes(q)
+        startsWithQuery(p.name, q) ||
+        startsWithQuery(p.owner, q) ||
+        startsWithQuery(p.id, q) ||
+        startsWithQuery(p.slug, q)
     );
   }, [activeSearch, normalizedProjects]);
 
@@ -141,23 +143,50 @@ const DashboardFilters = ({
     const matched = normalizedProjects.find(
       (p) =>
         String(p.id) === String(projectValue) ||
-        String(p.slug) === String(projectValue)
+        String(p.slug) === String(projectValue) ||
+        p.name.toLowerCase() === String(projectValue).toLowerCase()
     );
 
+    let targetPath = "";
     if (matched?.path) {
       const clean = matched.path.startsWith("#")
         ? matched.path.slice(1)
         : matched.path;
-      window.location.hash = clean.startsWith("/") ? clean : `/${clean}`;
+      targetPath = clean.startsWith("/") ? clean : `/${clean}`;
+    } else {
+      const cleanBase = projectRouteBase.startsWith("/")
+        ? projectRouteBase.replace(/\/+$/, "")
+        : `/${projectRouteBase.replace(/\/+$/, "")}`;
+      const routeKey = matched?.slug || projectValue;
+      targetPath = `${cleanBase}/${encodeURIComponent(routeKey)}`;
+    }
+
+    onNavigate?.(targetPath, matched || null);
+
+    window.dispatchEvent(
+      new CustomEvent("gimsoi-navigate", {
+        detail: {
+          path: targetPath,
+          tab: "projects",
+          project: matched || { id: projectValue, slug: projectValue },
+        },
+      })
+    );
+
+    if (window.location.hash.startsWith("#/")) {
+      const nextHash = `#${targetPath}`;
+      if (window.location.hash !== nextHash) {
+        window.location.hash = nextHash;
+      } else {
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
       return;
     }
 
-    const cleanBase = projectRouteBase.startsWith("/")
-      ? projectRouteBase.replace(/\/+$/, "")
-      : `/${projectRouteBase.replace(/\/+$/, "")}`;
-
-    const routeKey = matched?.slug || projectValue;
-    window.location.hash = `${cleanBase}/${encodeURIComponent(routeKey)}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, "", targetPath);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
   };
 
   const handleProjectSelect = (value) => {
