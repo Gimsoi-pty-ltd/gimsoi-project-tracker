@@ -1,0 +1,40 @@
+Starting rich seed...
+(node:23962) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'.
+In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
+
+To prepare for this change:
+- If you want the current behavior, explicitly use 'sslmode=verify-full'
+- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=require'
+
+See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PrismaClientKnownRequestError: 
+Invalid `prisma.activityLog.deleteMany()` invocation:
+
+
+The table `public.ActivityLog` does not exist in the current database.
+    at vn.handleRequestError (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:69:8640)
+    at vn.handleAndLogRequestError (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:69:7929)
+    at vn.request (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:69:7636)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async a (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:103:6921)
+    at async main (file:///data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/prisma/seed.js:39:5) {
+  code: 'P2021',
+  meta: {
+    modelName: 'ActivityLog',
+    driverAdapterError: DriverAdapterError: TableDoesNotExist
+        at PrismaPgAdapter.onError (file:///data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/node_modules/@prisma/adapter-pg/dist/index.mjs:639:11)
+        at PrismaPgAdapter.performIO (file:///data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/node_modules/@prisma/adapter-pg/dist/index.mjs:634:12)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async PrismaPgAdapter.executeRaw (file:///data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/node_modules/@prisma/adapter-pg/dist/index.mjs:607:13)
+        at async /data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:15:70205
+        at async e.run (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:15:69220)
+        at async e.execute (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:61:815)
+        at async yr.request (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:62:2425)
+        at async Object.singleLoader (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:69:6917)
+        at async vn.request (/data/data/com.vscodroid/files/projects/gimsoi-project-tracker/apps/backend/lib/generated/prisma/runtime/client.js:69:7523) {
+      cause: [Object]
+    }
+  },
+  clientVersion: '7.9.1'
+}
