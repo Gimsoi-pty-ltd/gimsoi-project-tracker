@@ -99,13 +99,7 @@ const RiskScoreCard = ({
       </div>
     </div>
 
-    <h3 className="mt-2 text-2xl font-bold text-[#002D62]">
-      {isLoading
-        ? "Loading..."
-        : riskScore !== null
-          ? `${riskScore}%`
-          : "Awaiting data"}
-    </h3>
+    
   </div>
 
   <div className="rounded-xl bg-orange-50 p-3 text-orange-600">
@@ -136,12 +130,7 @@ const RiskScoreCard = ({
     >
       {risk.label}
     </span>
-  ) : (
-    <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
-      <Clock3 size={14} />
-      Awaiting backend data
-    </span>
-  )}
+  ) : null}
 </div>
 
 
