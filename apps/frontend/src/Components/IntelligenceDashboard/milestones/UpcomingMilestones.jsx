@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock3, AlertTriangle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CalendarDays, Clock3, AlertTriangle, ChevronRight } from "lucide-react";
+import { useProjectStore } from "../../../store/projectStore";
+
 
 const API_BASE = "/api";
 
@@ -39,6 +42,9 @@ const deriveStatus = (taskCounts = {}, healthScore = 0) => {
 };
 
 const UpcomingMilestones = () => {
+  const navigate = useNavigate();
+  const setCurrentProject = useProjectStore((state) => state.setCurrentProject);
+
   const [milestones, setMilestones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -60,7 +66,8 @@ const UpcomingMilestones = () => {
           (p) => p.status === "ACTIVE"
         );
 
-        // 2. Collect ACTIVE phases ending within the next 14 days.
+        // 2. Collect ACTIVE phases ending within the next 14 days,
+        // including any that are already overdue (they show as "Attention").
         const candidates = [];
         for (const project of projects) {
           try {
@@ -70,7 +77,7 @@ const UpcomingMilestones = () => {
             (phasesRes?.data ?? []).forEach((phase) => {
               if (phase.status !== "ACTIVE" || !phase.endDate) return;
               const end = new Date(phase.endDate);
-              if (!Number.isNaN(end.getTime()) && end >= now && end <= horizon) {
+              if (!Number.isNaN(end.getTime()) && end <= horizon) {
                 candidates.push({ phase, project });
               }
             });
@@ -98,7 +105,7 @@ const UpcomingMilestones = () => {
                 .toLocaleString("en-US", { month: "short" })
                 .toUpperCase(),
               title: phase.name,
-              project: project?.name || "",
+              project,
               status: status
                 ? deriveStatus(status.taskCounts, status.healthScore)
                 : "on-track",
@@ -122,6 +129,14 @@ const UpcomingMilestones = () => {
       active = false;
     };
   }, []);
+
+  // Open the Phases page for the milestone's project.
+  // The Phases page loads the phases of the currently selected project,
+  // so select that project first, then navigate.
+  const handleOpenMilestone = (milestone) => {
+    if (milestone.project) setCurrentProject(milestone.project);
+    navigate("/phases");
+  };
 
   return (
     <section className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
@@ -183,42 +198,54 @@ const UpcomingMilestones = () => {
         </div>
       )}
 
-      {/* Milestone list */}
+      {/* Milestone list — each row is a button that opens the Phases page */}
       {!isLoading && !error && milestones.length > 0 && (
         <ul className="mt-5 flex-1 divide-y divide-gray-100">
           {milestones.map((milestone) => (
-            <li
-              key={milestone.id}
-              className="flex flex-wrap items-center gap-3 py-4"
-            >
-              <time
-                dateTime={milestone.date}
-                className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-blue-50 px-2 py-2 text-[#002D62]"
+            <li key={milestone.id} className="py-1.5">
+              <button
+                type="button"
+                onClick={() => handleOpenMilestone(milestone)}
+                aria-label={`Open milestone ${milestone.title}${
+                  milestone.project ? ` for ${milestone.project.name}` : ""
+                }`}
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               >
-                <span className="text-lg font-bold leading-5">
-                  {milestone.day}
-                </span>
-                <span className="mt-1 text-xs font-semibold">
-                  {milestone.month}
-                </span>
-              </time>
+                <time
+                  dateTime={milestone.date}
+                  className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-blue-50 px-2 py-2 text-[#002D62]"
+                >
+                  <span className="text-lg font-bold leading-5">
+                    {milestone.day}
+                  </span>
+                  <span className="mt-1 text-xs font-semibold">
+                    {milestone.month}
+                  </span>
+                </time>
 
-              <div className="min-w-32 flex-1">
-                <p className="break-words text-sm font-semibold text-gray-800">
-                  {milestone.title}
-                </p>
-                {milestone.project && (
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    {milestone.project}
+                <div className="min-w-32 flex-1">
+                  <p className="break-words text-sm font-semibold text-gray-800">
+                    {milestone.title}
                   </p>
-                )}
-              </div>
+                  {milestone.project?.name && (
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {milestone.project.name}
+                    </p>
+                  )}
+                </div>
 
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLASSES[milestone.status]}`}
-              >
-                {STATUS_LABELS[milestone.status]}
-              </span>
+                <span
+                  className={`flex-none rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLASSES[milestone.status]}`}
+                >
+                  {STATUS_LABELS[milestone.status]}
+                </span>
+
+                <ChevronRight
+                  size={18}
+                  className="flex-none text-gray-400"
+                  aria-hidden="true"
+                />
+              </button>
             </li>
           ))}
         </ul>
@@ -233,7 +260,7 @@ const UpcomingMilestones = () => {
             : error
             ? "Milestone data unavailable"
             : milestones.length > 0
-            ? `${milestones.length} milestone${milestones.length > 1 ? "s" : ""} due in the next 14 days`
+            ? `${milestones.length} milestone${milestones.length > 1 ? "s" : ""} in the next 14 days — click to open`
             : "No upcoming milestones in the next 14 days"}
         </p>
       </div>
