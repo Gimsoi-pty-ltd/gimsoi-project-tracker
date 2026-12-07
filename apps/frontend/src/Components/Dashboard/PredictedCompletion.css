@@ -1,0 +1,89 @@
+.predicted-card {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  font-family: inherit;
+}
+.predicted-header {
+  background: #1e40af;
+  color: white;
+  padding: 16px;
+}
+.predicted-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.predicted-header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.9;
+}
+.predicted-body {
+  padding: 16px;
+}
+.predicted-date-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.predicted-date-row h1 {
+  margin: 0;
+  font-size: 32px;
+}
+.on-track-badge {
+  background: #dcfce7;
+  color: #16a34a;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.predicted-baseline-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+.ahead-text {
+  color: #16a34a;
+  font-weight: 600;
+}
+.predicted-progress-label {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.predicted-progress-bar {
+  background: #e5e7eb;
+  height: 8px;
+  border-radius: 20px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.predicted-progress-fill {
+  background: #1e40af;
+  width: 92%;
+  height: 100%;
+  border-radius: 20px;
+}
+.predicted-footer {
+  margin-top: 20px;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+}
+.next-label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #6b7280;
+  font-weight: 600;
+}
+.next-value {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+}
