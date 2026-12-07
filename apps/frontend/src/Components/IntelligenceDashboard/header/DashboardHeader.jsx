@@ -12,6 +12,82 @@ const formatLastUpdated = (date = new Date()) => {
   return `Last updated ${day} ${month} ${year}, ${hours}:${minutes}`;
 };
 
+const getInitials = (name) => {
+  if (!name || typeof name !== "string") return "";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
+const normalizeUser = (raw) => {
+  if (!raw || typeof raw !== "object") return null;
+  const source = raw.user || raw.employee || raw.profile || raw.data || raw;
+  const fullName =
+    source.name ||
+    source.fullName ||
+    source.full_name ||
+    source.displayName ||
+    [source.firstName || source.first_name, source.lastName || source.last_name]
+      .filter(Boolean)
+      .join(" ") ||
+    source.username ||
+    (typeof source.email === "string" ? source.email.split("@")[0] : "");
+
+  if (!fullName) return null;
+
+  return {
+    name: fullName,
+    role: source.role || source.title || source.position || "Member",
+    initials: source.initials || getInitials(fullName),
+  };
+};
+
+const resolveStoredUser = () => {
+  if (typeof window === "undefined") return null;
+  const candidateKeys = [
+    "user",
+    "currentUser",
+    "authUser",
+    "loggedInUser",
+    "employee",
+    "profile",
+    "gimsoi_user",
+    "gimsoiUser",
+  ];
+
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    if (!storage) continue;
+    for (const key of candidateKeys) {
+      try {
+        const raw = storage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const normalized = normalizeUser(parsed);
+        if (normalized) return normalized;
+      } catch {
+        // Ignore non-JSON storage entries
+      }
+    }
+
+    try {
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key) continue;
+        const raw = storage.getItem(key);
+        if (!raw || !raw.startsWith("{")) continue;
+        const parsed = JSON.parse(raw);
+        const normalized = normalizeUser(parsed);
+        if (normalized) return normalized;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  return null;
+};
+
 const DashboardHeader = ({
   title = "GIMSOI Project Tracker – Executive Dashboard",
   subtitle = "Portfolio oversight. Confident decisions.",
@@ -20,7 +96,7 @@ const DashboardHeader = ({
   hasUnreadNotifications,
   onNotificationClick,
   onMarkAllRead,
-  user = { name: "Nteboheng Mosikidi", role: "Executive View", initials: "NM" },
+  user,
   profilePath = "/profile",
   settingsPath = "/settings",
   signOutPath = "/login",
@@ -36,7 +112,26 @@ const DashboardHeader = ({
     Array.isArray(notifications) ? notifications : []
   );
   const [openMenu, setOpenMenu] = useState(null); // "notifications" | "profile" | null
+  const [storedUser, setStoredUser] = useState(() => resolveStoredUser());
   const controlsRef = useRef(null);
+
+  useEffect(() => {
+    const syncUser = () => setStoredUser(resolveStoredUser());
+    syncUser();
+    window.addEventListener("storage", syncUser);
+    window.addEventListener("focus", syncUser);
+    return () => {
+      window.removeEventListener("storage", syncUser);
+      window.removeEventListener("focus", syncUser);
+    };
+  }, []);
+
+  const activeUser = useMemo(() => {
+    const fromProp = normalizeUser(user);
+    if (fromProp) return fromProp;
+    if (storedUser) return storedUser;
+    return { name: "User", role: "Member", initials: "" };
+  }, [user, storedUser]);
 
   useEffect(() => {
     setItems(Array.isArray(notifications) ? notifications : []);
@@ -69,7 +164,6 @@ const DashboardHeader = ({
     [items]
   );
 
-  // Shows the indicator dot only when real notifications exist
   const hasNotifications =
     typeof hasUnreadNotifications === "boolean"
       ? hasUnreadNotifications
@@ -93,11 +187,19 @@ const DashboardHeader = ({
     setOpenMenu((prev) => (prev === "profile" ? null : "profile"));
   };
 
-  const navigateTo = (path) => {
+  const emitNavigation = (path, actionType) => {
     setOpenMenu(null);
     const clean = String(path || "").replace(/^#/, "");
     const normalizedPath = clean.startsWith("/") ? clean : `/${clean}`;
+
     onNavigate?.(normalizedPath);
+
+    window.dispatchEvent(
+      new CustomEvent("gimsoi-navigate", {
+        detail: { path: normalizedPath, action: actionType },
+      })
+    );
+
     const nextHash = `#${normalizedPath}`;
     if (window.location.hash !== nextHash) {
       window.location.hash = nextHash;
@@ -109,19 +211,19 @@ const DashboardHeader = ({
   const handleViewProfile = (e) => {
     e.stopPropagation();
     onProfileClick?.();
-    navigateTo(profilePath);
+    emitNavigation(profilePath, "profile");
   };
 
   const handleOpenSettings = (e) => {
     e.stopPropagation();
     onSettingsClick?.();
-    navigateTo(settingsPath);
+    emitNavigation(settingsPath, "settings");
   };
 
   const handleSignOutAction = (e) => {
     e.stopPropagation();
     onSignOut?.();
-    navigateTo(signOutPath);
+    emitNavigation(signOutPath, "signOut");
   };
 
   return (
@@ -179,7 +281,7 @@ const DashboardHeader = ({
                 )}
               </div>
 
-              <div className="mt-2 max-h-60 divide-y divide-slate-100 overflow-y-auto">
+              <div className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-scroll pr-1 [scrollbar-width:thin] [scrollbar-color:#16a34a_#f1f5f9] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-600 hover:[&::-webkit-scrollbar-thumb]:bg-emerald-700">
                 {items.length > 0 ? (
                   items.map((item, idx) => {
                     const isUnread = item.unread || item.isRead === false;
@@ -196,7 +298,7 @@ const DashboardHeader = ({
                             )
                           );
                           if (item.link || item.path) {
-                            navigateTo(item.link || item.path);
+                            emitNavigation(item.link || item.path, "notification");
                           }
                         }}
                         className={`flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-slate-50 ${
@@ -232,17 +334,17 @@ const DashboardHeader = ({
             aria-label="Profile"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A2540] text-xs font-semibold text-white transition hover:opacity-95"
           >
-            {user?.initials || <User size={16} />}
+            {activeUser?.initials || <User size={16} />}
           </button>
 
           {openMenu === "profile" && (
             <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
               <div className="border-b border-slate-100 px-3 py-2">
                 <p className="text-xs font-semibold text-slate-800">
-                  {user?.name || "User"}
+                  {activeUser?.name || "User"}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {user?.role || "Member"}
+                  {activeUser?.role || "Member"}
                 </p>
               </div>
 
