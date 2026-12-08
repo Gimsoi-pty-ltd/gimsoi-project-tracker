@@ -11,18 +11,13 @@ import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metr
 import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/milestones/UpcomingMilestones";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
-import ProjectIntelligenceSidebar from "../../Components/projectIntelligenceSidebar";
 
 const ProjectIntelligence = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex ">
-      <div className="fixed left-0 top-0 z-40 h-screen w-64">
-        <ProjectIntelligenceSidebar />
-      </div>
-
       <main
         id="overview"
-        className="ml-64 w-full flex-1 max-w-[1920px] space-y-8 p-4 sm:p-6 lg:p-8"
+        className="h-screen w-full flex-1 max-w-[1920px] space-y-8 p-4 sm:p-6 lg:p-8"
       >
         <DashboardHeader />
 
