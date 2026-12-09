@@ -7,8 +7,14 @@ import {
 } from "../constants/alert.constants.js";
 import { createNotification } from "../controllers/notification.controller.js";
 import { autoEscalate } from "./escalation.service.js";
+import { calculateProjectConfidence } from "./confidence.service.js";
 import { NotFoundError } from "../utils/errors.js";
-import { evaluateProjectConditions, shouldAutoEscalate } from "../utils/alertRules.util.js";
+import {
+  applyConfidenceGate,
+  confidenceMetadata,
+  evaluateProjectConditions,
+  shouldAutoEscalate,
+} from "../utils/alertRules.util.js";
 import {
   alertVisibilityFor,
   isManager,
@@ -38,7 +44,21 @@ const saveAlert = async (projectId, { key, metadata, ...fields }) => {
     }
   }
 
-  if (existing.severity === data.severity) return { alert: existing, change: "none" };
+  if (existing.severity === data.severity) {
+    const isCurrent =
+      existing.title === data.title &&
+      existing.message === data.message &&
+      existing.metadata === data.metadata;
+    if (isCurrent) return { alert: existing, change: "none" };
+
+    // Same severity, newer figures (score, days overdue, confidence): refresh quietly.
+    await prisma.alert.updateMany({
+      where: { id: existing.id, openKey },
+      data: { title: data.title, message: data.message, metadata: data.metadata },
+    });
+    const refreshed = await prisma.alert.findUnique({ where: { id: existing.id } });
+    return { alert: refreshed ?? existing, change: "none" };
+  }
 
   // Matching on the old severity lets only one concurrent run report the change.
   const { count } = await prisma.alert.updateMany({
@@ -56,7 +76,7 @@ const saveAlert = async (projectId, { key, metadata, ...fields }) => {
  * Recipients: the project creator, managing members, the affected assignee for
  * resource alerts, and all ADMINs for HIGH and CRITICAL. Never CLIENT users.
  */
-const notifyAlert = async (project, alert) => {
+const notifyAlert = async (project, alert, confidence) => {
   const managingMemberIds = project.members
     .filter((m) => m.role === "OWNER" || isManager(m.user.role))
     .map((m) => m.userId);
@@ -75,11 +95,36 @@ const notifyAlert = async (project, alert) => {
     select: { id: true },
   });
 
+  const verifyTag = confidence.pmVerificationRequired ? " [PM VERIFY]" : "";
+  const notice = confidence.missingDataNotice
+    ? " Data confidence is low: required data is missing, so this alert is not escalated automatically."
+    : "";
+
   await Promise.allSettled(
     recipients.map(({ id }) =>
-      createNotification(id, `[${alert.severity} ALERT] ${alert.title}`, alert.message, "ALERT"),
+      createNotification(
+        id,
+        `[${alert.severity} ALERT]${verifyTag} ${alert.title}`,
+        `${alert.message}${notice}`,
+        "ALERT",
+      ),
     ),
   );
+};
+
+/**
+ * Confidence rating for a project (GM-AI-001 section 6), read from the Confidence
+ * Framework service. A failed lookup is logged and treated as LOW_HOLD, so it never
+ * enables automation.
+ */
+const confidenceFor = async (projectId) => {
+  try {
+    const { confidenceScore, rating } = await calculateProjectConfidence(projectId);
+    return confidenceMetadata({ score: confidenceScore, rating });
+  } catch (error) {
+    console.error(`[alerts] confidence unavailable for project ${projectId}: ${error.message}`);
+    return confidenceMetadata(null);
+  }
 };
 
 const needsEscalation = async (alert, change) => {
@@ -129,19 +174,27 @@ export const evaluateAndGenerateAlerts = async ({ projectId, user }) => {
   const result = { created: [], updated: [], resolvedCount: 0 };
 
   for (const project of projects) {
-    // No capacity or effort data is stored yet, so resource, risk-score and
-    // delay-risk alerts are N/A. Pass { capacityByUser } here once a source exists.
-    const conditions = evaluateProjectConditions(project, now, { capacityByUser: {} });
+    // There are no milestone or blocker tables yet, so Health, Milestone, Dependency,
+    // Delay Risk and Risk Score are N/A. Pass { milestones, blockers } here once they exist.
+    const conditions = evaluateProjectConditions(project, now);
+
+    // Confidence gates automation only: alerts are still created, but below 75
+    // they are not escalated automatically (a manual escalation still works).
+    const confidence = conditions.length > 0 ? await confidenceFor(project.id) : null;
+    const gate = confidence ? applyConfidenceGate(confidence.rating) : null;
 
     for (const condition of conditions) {
-      const { alert, change } = await saveAlert(project.id, condition);
+      const { alert, change } = await saveAlert(project.id, {
+        ...condition,
+        metadata: { ...condition.metadata, confidence },
+      });
       if (!alert) continue;
 
       if (change === "created") result.created.push(alert);
       if (change === "raised" || change === "lowered") result.updated.push(alert);
-      if (change === "created" || change === "raised") await notifyAlert(project, alert);
+      if (change === "created" || change === "raised") await notifyAlert(project, alert, confidence);
 
-      if (await needsEscalation(alert, change)) {
+      if (gate.allowAutoEscalate && (await needsEscalation(alert, change))) {
         await autoEscalate({ alert, project, escalatedByUserId: user.id });
       }
     }

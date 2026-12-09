@@ -1,7 +1,10 @@
-// Threshold boundaries and routing order for the alert rules. No database access.
+// Threshold boundaries, N/A handling, confidence gating and routing order for the alert rules.
+// No database access. Scores follow GM-AI-001 v2.1.
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import {
+    applyConfidenceGate,
+    confidenceMetadata,
     daysUntil,
     evaluateProjectConditions,
     resolveAssignee,
@@ -10,20 +13,7 @@ import {
     targetRoleForAlert,
     targetRoleForSeverity,
 } from '../../utils/alertRules.util.js';
-import {
-    dataQualityRisk,
-    delayBand,
-    dependencyRisk,
-    milestoneRisk,
-    predictedDelayRisk,
-    projectResourceConstraintRisk,
-    resourceConstraintRisk,
-    resourceHealth,
-    resourceUtilisation,
-    riskBand,
-    riskScore,
-} from '../../utils/projectRisk.util.js';
-import { DELAY_WEIGHTS, RISK_SCORE_WEIGHTS } from '../../constants/alert.constants.js';
+import { dataQualityRisk } from '../../utils/projectRisk.util.js';
 
 const NOW = new Date('2026-06-15T12:00:00Z');
 const inDays = (days) => new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000);
@@ -45,6 +35,9 @@ const progress = (done, total, overrides = {}) => [
     ...makeTasks(done, { ...overrides, status: 'DONE' }),
     ...makeTasks(total - done, overrides),
 ];
+// Active tasks with confirmed dates that are on schedule: Schedule Health is 100
+const scheduled = (count, overrides = {}) =>
+    makeTasks(count, { startDate: inDays(-5), dueDate: inDays(10), forecastCompletionDate: inDays(10), ...overrides });
 const makeProject = (overrides = {}) => ({
     id: 'project-1',
     name: 'Rules',
@@ -54,43 +47,114 @@ const makeProject = (overrides = {}) => ({
     phases: [],
     ...overrides,
 });
-const conditionFor = (project, key) =>
-    evaluateProjectConditions(makeProject(project), NOW).find((c) => c.key === key);
-const severityOf = (project, key) => conditionFor(project, key)?.severity ?? null;
+const milestone = (days) => ({ id: randomUUID(), status: 'OPEN', targetDate: inDays(days) });
+const missed = () => milestone(-3);
+const onTrack = () => milestone(10);
+const blockAll = (tasks, severity = 'CRITICAL') =>
+    tasks.map((t) => ({ blockedTaskId: t.id, severity, status: 'OPEN' }));
 
-test.describe('Alert rules: threshold boundaries', () => {
-    test('health: 0-59 Critical, 60-79 Needs Attention, 80-100 Healthy', () => {
-        const cases = [
-            [0, 'CRITICAL', 'Critical'],
-            [59, 'CRITICAL', 'Critical'],
-            [60, 'HIGH', 'Needs Attention'],
-            [79, 'HIGH', 'Needs Attention'],
-            [80, null, null],
-            [100, null, null],
+const conditionsFor = (project, inputs) => evaluateProjectConditions(makeProject(project), NOW, inputs);
+const conditionFor = (project, key, inputs) => conditionsFor(project, inputs).find((c) => c.key === key);
+const severityOf = (project, key, inputs) => conditionFor(project, key, inputs)?.severity ?? null;
+
+test.describe('Alert rules: health (Formula A)', () => {
+    // Capacity 100 / effort 50 gives Resource Health 100; on-schedule tasks give Schedule Health 100
+    const healthy = (tasks = scheduled(4)) => ({ availableCapacity: 100, assignedEffort: 50, tasks });
+
+    test('a healthy project raises no health alert', () => {
+        expect(severityOf(healthy(), 'health', { milestones: [onTrack()], blockers: [] })).toBeNull();
+    });
+
+    test('0-59 Critical, 60-79 Needs Attention, 80-100 Healthy', () => {
+        // Missed milestones only: 0.35x100 + 0.30x0 + 0.20x100 + 0.15x100 = 70
+        const attention = conditionFor(healthy(), 'health', { milestones: [missed()], blockers: [] });
+        expect(attention.severity).toBe('HIGH');
+        expect(attention.metadata.score).toBeCloseTo(70, 8);
+        expect(attention.metadata.classification).toBe('Needs Attention');
+        expect(attention.metadata.routing).toEqual({ role: 'PM', guideTarget: 'Project Manager', slaHours: 12 });
+
+        // Missed milestones and every task critically blocked: 35 + 0 + 0 + 15 = 50
+        const tasks = scheduled(4);
+        const critical = conditionFor(healthy(tasks), 'health', { milestones: [missed()], blockers: blockAll(tasks) });
+        expect(critical.severity).toBe('CRITICAL');
+        expect(critical.metadata.score).toBeCloseTo(50, 8);
+        expect(critical.metadata.classification).toBe('Critical');
+        expect(critical.metadata.routing).toEqual({ role: 'ADMIN', guideTarget: 'Business Owner and Sponsor', slaHours: 0 });
+    });
+
+    test('80 is Healthy and exactly 60 is Needs Attention', () => {
+        // 2 of 3 milestones missed: milestone health 33.33, score 80.00
+        const twoOfThree = { milestones: [missed(), missed(), onTrack()], blockers: [] };
+        expect(severityOf(healthy(), 'health', twoOfThree)).toBeNull();
+
+        // Half the tasks blocked (two Critical blockers): dependency risk 50, with missed milestones: 35 + 0 + 10 + 15 = 60
+        const tasks = scheduled(4);
+        const blockers = blockAll(tasks.slice(0, 2));
+        const atSixty = conditionFor(healthy(tasks), 'health', { milestones: [missed()], blockers });
+        expect(atSixty.metadata.score).toBeCloseTo(60, 8);
+        expect(atSixty.severity).toBe('HIGH');
+    });
+
+    test('the health alert lists its four components and the formula version', () => {
+        const alert = conditionFor(healthy(), 'health', { milestones: [missed()], blockers: [] });
+        expect(alert.metadata.formulaVersion).toBe('GM-AI-001 v2.1');
+        expect(alert.metadata.components).toEqual({ schedule: 100, milestone: 0, dependency: 100, resource: 100 });
+    });
+
+    test('N/A until all four components exist: no alert, never defaulted to 0 or 100', () => {
+        const tasks = scheduled(4);
+        const missingMilestones = { blockers: [] };
+        const missingBlockers = { milestones: [missed()] };
+        expect(severityOf(healthy(tasks), 'health', missingMilestones)).toBeNull();
+        expect(severityOf(healthy(tasks), 'health', missingBlockers)).toBeNull();
+        expect(severityOf({ ...healthy(tasks), availableCapacity: null }, 'health', { milestones: [missed()], blockers: [] })).toBeNull();
+        // Schedule Health needs task start dates and actual or forecast dates
+        expect(severityOf(healthy(makeTasks(4, { dueDate: inDays(10) })), 'health', { milestones: [missed()], blockers: [] })).toBeNull();
+        expect(severityOf(healthy([]), 'health', { milestones: [missed()], blockers: [] })).toBeNull();
+    });
+});
+
+test.describe('Alert rules: N/A inputs raise nothing', () => {
+    test('no milestone table, blocker table or capacity: health, milestone, risk, delay and resource alerts stay N/A', () => {
+        const person = { assigneeId: 'a', assignee: { id: 'a', fullName: 'A', isDeleted: false } };
+        const phases = [{ id: 'p1', name: 'Beta', status: 'ACTIVE', endDate: inDays(-5), isDeleted: false }];
+        const tasks = [
+            ...makeTasks(30, { ...person, status: 'BLOCKED', isBlocked: true, dueDate: inDays(-3), priority: 'URGENT' }),
+            ...progress(10, 10),
         ];
-        for (const [done, severity, classification] of cases) {
-            const condition = conditionFor({ tasks: progress(done, 100) }, 'health');
-            expect(condition?.severity ?? null, `score ${done}`).toBe(severity);
-            expect(condition?.metadata.classification ?? null, `score ${done}`).toBe(classification);
-        }
+        const project = makeProject({ tasks, phases, startDate: inDays(-50), endDate: inDays(50), baselineDurationDays: 100 });
+        // Late phases are not milestones, the isBlocked flag is not a blocker, task counts are not capacity (QA-14)
+        expect(evaluateProjectConditions(project, NOW)).toEqual([]);
     });
 
-    test('health: the overdue penalty starts only after the due day', () => {
-        const tasks = progress(85, 100);
-        expect(severityOf({ tasks, endDate: NOW }, 'health')).toBeNull();
-        expect(severityOf({ tasks, endDate: inDays(-1) }, 'health')).toBe('HIGH');
-    });
+    test('Delay Risk and Risk Score need every component', () => {
+        const base = {
+            startDate: inDays(-50), endDate: inDays(50), baselineDurationDays: 100,
+            availableCapacity: 100, assignedEffort: 130, createdByUserId: 'owner',
+            tasks: makeTasks(10, { priority: 'URGENT' }),
+        };
+        const inputs = { milestones: [missed()], blockers: [] };
+        const keys = (project, extra = inputs) => conditionsFor(project, extra).map((c) => c.key);
+        expect(keys(base)).toContain('schedule:delay-risk');
+        expect(keys(base)).toContain('risk:score');
 
-    test('health: skipped without tasks; cancelled and deleted tasks are ignored', () => {
-        expect(severityOf({ tasks: [] }, 'health')).toBeNull();
-        expect(severityOf({ tasks: makeTasks(3, { status: 'CANCELLED' }) }, 'health')).toBeNull();
-        const tasks = [...progress(3, 3), ...makeTasks(10, { isDeleted: true })];
-        expect(severityOf({ tasks }, 'health')).toBeNull();
+        expect(keys(base, { blockers: [] })).not.toContain('risk:score'); // no milestones
+        expect(keys(base, { blockers: [] })).not.toContain('schedule:delay-risk');
+        expect(keys(base, { milestones: [missed()] })).not.toContain('risk:score'); // no blocker source
+        expect(keys(base, { milestones: [missed()] })).toContain('schedule:delay-risk'); // delay needs neither blockers
+        expect(keys({ ...base, baselineDurationDays: null })).not.toContain('schedule:delay-risk'); // no confirmed baseline (QA-08)
+        expect(keys({ ...base, baselineDurationDays: null })).not.toContain('risk:score');
+        expect(keys({ ...base, assignedEffort: null })).not.toContain('risk:score');
+        expect(keys({ ...base, startDate: null })).not.toContain('schedule:delay-risk');
     });
+});
 
+test.describe('Alert rules: schedule', () => {
     test('only ACTIVE projects are evaluated', () => {
         for (const status of ['DRAFT', 'COMPLETED', 'ARCHIVED']) {
-            const project = makeProject({ status, endDate: inDays(-30), tasks: progress(0, 4) });
+            const project = makeProject({
+                status, endDate: inDays(-30), availableCapacity: 100, assignedEffort: 150, tasks: progress(0, 4),
+            });
             expect(evaluateProjectConditions(project, NOW), status).toEqual([]);
         }
     });
@@ -104,40 +168,9 @@ test.describe('Alert rules: threshold boundaries', () => {
         expect(severityOf({ endDate: inDays(-30), tasks: progress(2, 2) }, 'schedule:overdue')).toBeNull();
     });
 
-    test('task counts alone never raise resource, risk or delay alerts (QA-14)', () => {
-        const person = { assigneeId: 'a', assignee: { id: 'a', fullName: 'A', isDeleted: false } };
-        const tasks = [
-            ...makeTasks(30, { ...person, status: 'BLOCKED', dueDate: inDays(-3), priority: 'URGENT' }),
-            ...progress(10, 10),
-        ];
-        const categories = evaluateProjectConditions(makeProject({ tasks }), NOW).map((c) => c.category);
-        expect(categories).not.toContain('RESOURCE');
-        expect(categories).not.toContain('RISK');
-        const keys = evaluateProjectConditions(makeProject({ tasks }), NOW).map((c) => c.key);
-        expect(keys).not.toContain('schedule:delay-risk');
-    });
-
-    test('health alerts carry the guide routing', () => {
-        const critical = conditionFor({ tasks: progress(0, 10) }, 'health');
-        expect(critical.metadata.routing).toEqual({
-            role: 'ADMIN',
-            guideTarget: 'Business Owner and Sponsor',
-            slaHours: 0,
-        });
-        const attention = conditionFor({ tasks: progress(7, 10) }, 'health');
-        expect(attention.metadata.routing).toEqual({ role: 'PM', guideTarget: 'Project Manager', slaHours: 12 });
-    });
-
-    test('milestone: MEDIUM within 3 days under 50%, HIGH once overdue', () => {
-        const milestone = (days, done, status = 'ACTIVE') => ({
-            phases: [{ id: 'phase-1', name: 'Beta', status, endDate: inDays(days), isDeleted: false }],
-            tasks: progress(done, 100, { phaseId: 'phase-1' }),
-        });
-        const cases = [[4, 0, null], [3, 49, 'MEDIUM'], [3, 50, null], [0, 0, 'MEDIUM'], [-1, 99, 'HIGH']];
-        for (const [days, done, expected] of cases) {
-            expect(severityOf(milestone(days, done), 'milestone:phase-1'), `${days} days, ${done}%`).toBe(expected);
-        }
-        expect(severityOf(milestone(-10, 0, 'COMPLETED'), 'milestone:phase-1')).toBeNull();
+    test('cancelled and deleted tasks are ignored', () => {
+        const project = { endDate: inDays(-3), tasks: [...progress(3, 3), ...makeTasks(10, { isDeleted: true }), ...makeTasks(2, { status: 'CANCELLED' })] };
+        expect(severityOf(project, 'schedule:overdue')).toBeNull();
     });
 
     test('daysUntil counts calendar days', () => {
@@ -147,162 +180,83 @@ test.describe('Alert rules: threshold boundaries', () => {
     });
 });
 
-test.describe('GM-AI-001 calculations', () => {
-    const fullTask = (overrides = {}) =>
-        makeTask({ assigneeId: 'a', assignee: { id: 'a', fullName: 'Ada', isDeleted: false }, ...overrides });
+test.describe('Alert rules: resource (project capacity and effort)', () => {
+    const severityFor = (capacity, effort) =>
+        severityOf({ availableCapacity: capacity, assignedEffort: effort, tasks: progress(1, 2) }, 'resource:project');
 
-    test('weights sum to 1', () => {
-        const sum = (weights) => Object.values(weights).reduce((a, b) => a + b, 0);
-        expect(sum(RISK_SCORE_WEIGHTS)).toBeCloseTo(1, 10);
-        expect(sum(DELAY_WEIGHTS)).toBeCloseTo(1, 10);
+    test('severity follows the utilisation bands: risk 30 is Low, 30.01-70 Medium, 70.01-89 High, above Critical', () => {
+        expect(severityFor(100, 85)).toBeNull(); // risk 0
+        expect(severityFor(100, 100)).toBeNull(); // risk 30 is Low
+        expect(severityFor(100, 101)).toBe('MEDIUM'); // risk 32.5
+        expect(severityFor(40, 44)).toBe('MEDIUM'); // VAL-03: risk 55
+        expect(severityFor(100, 120)).toBe('HIGH'); // risk 80
+        expect(severityFor(100, 129)).toBe('HIGH'); // risk 89
+        expect(severityFor(100, 130)).toBe('CRITICAL'); // risk 90
     });
 
-    test('resource utilisation is N/A without verified capacity and effort (QA-07, QA-14)', () => {
-        expect(resourceUtilisation(100, 85)).toBe(85);
-        for (const [capacity, effort] of [[null, 10], [100, null], [undefined, undefined], [0, 10], [-5, 10], ['8', 4]]) {
-            expect(resourceUtilisation(capacity, effort), `${capacity}/${effort}`).toBeNull();
+    test('is N/A without verified capacity and effort (QA-07, QA-14)', () => {
+        for (const [capacity, effort] of [[null, 90], [100, null], [undefined, undefined], [0, 5], [-8, 5]]) {
+            expect(severityFor(capacity, effort), `${capacity}/${effort}`).toBeNull();
         }
-        expect(resourceConstraintRisk(null)).toBeNull();
-        expect(resourceHealth(null)).toBeNull();
-        expect(resourceHealth(30)).toBe(70);
+        // Many open tasks and many assignees are not capacity
+        const person = { assigneeId: 'a', assignee: { id: 'a', fullName: 'A', isDeleted: false } };
+        expect(conditionsFor({ tasks: makeTasks(40, person) }).filter((c) => c.category === 'RESOURCE')).toEqual([]);
     });
 
-    test('resource constraint risk bands: 85, 100 and 120', () => {
-        const cases = [[0, 0], [85, 0], [85.5, 1], [100, 30], [101, 32.5], [120, 80], [121, 81], [140, 100], [500, 100]];
-        for (const [utilisation, expected] of cases) {
-            expect(resourceConstraintRisk(utilisation), `U ${utilisation}`).toBeCloseTo(expected, 8);
-        }
+    test('carries the guide routing, the project figures and no subject user', () => {
+        const medium = conditionFor({ availableCapacity: 40, assignedEffort: 44 }, 'resource:project');
+        expect(medium.metadata).toMatchObject({ availableCapacity: 40, assignedEffort: 44, utilisation: 110, resourceConstraintRisk: 55, formulaVersion: 'GM-AI-001 v2.1' });
+        expect(medium.metadata.routing).toEqual({ role: 'PM', guideTarget: 'Project Manager', slaHours: 12 });
+        expect(medium.subjectUserId).toBeUndefined();
+
+        const high = conditionFor({ availableCapacity: 100, assignedEffort: 120 }, 'resource:project');
+        expect(high.metadata.routing).toEqual({ role: 'ADMIN', guideTarget: 'Business Owner', slaHours: 4 });
+        const critical = conditionFor({ availableCapacity: 100, assignedEffort: 130 }, 'resource:project');
+        expect(critical.metadata.routing).toEqual({ role: 'ADMIN', guideTarget: 'Executive Sponsor', slaHours: 0 });
+    });
+});
+
+test.describe('Alert rules: milestone risk', () => {
+    const severityForMilestones = (milestones) => severityOf({ tasks: [] }, 'milestone:risk', { milestones });
+
+    test('Milestone Risk bands: 0-30 none, 30.01-70 Medium, 70.01-89 High, above 89 Critical', () => {
+        expect(severityForMilestones([onTrack(), onTrack()])).toBeNull(); // risk 0
+        expect(severityForMilestones([missed(), onTrack()])).toBe('MEDIUM'); // risk 50
+        expect(severityForMilestones([missed(), missed(), missed(), onTrack()])).toBe('HIGH'); // risk 75
+        expect(severityForMilestones([missed()])).toBe('CRITICAL'); // risk 100
     });
 
-    test('risk score bands: <= 30, <= 70, <= 89, above (QA-10, QA-11)', () => {
-        const cases = [
-            [0, 'LOW'], [30, 'LOW'], [30.01, 'MEDIUM'], [70, 'MEDIUM'],
-            [70.01, 'HIGH'], [89, 'HIGH'], [89.01, 'CRITICAL'], [100, 'CRITICAL'],
+    test('is N/A without milestone records: late phases are not milestones', () => {
+        const phases = [{ id: 'p1', name: 'Late', status: 'ACTIVE', endDate: inDays(-9), isDeleted: false }];
+        expect(severityOf({ tasks: [], phases }, 'milestone:risk')).toBeNull();
+        expect(severityForMilestones([])).toBeNull();
+        expect(severityForMilestones([{ ...missed(), targetDate: null }])).toBeNull();
+    });
+
+    test('rises as more milestones are missed', () => {
+        const [first, second] = [
+            conditionFor({ tasks: [] }, 'milestone:risk', { milestones: [missed(), onTrack()] }),
+            conditionFor({ tasks: [] }, 'milestone:risk', { milestones: [missed(), missed(), onTrack()] }),
         ];
-        for (const [score, band] of cases) expect(riskBand(score), `score ${score}`).toBe(band);
-        expect(riskBand(null)).toBeNull();
+        expect(first.metadata.milestoneRisk).toBeCloseTo(50, 8);
+        expect(second.metadata.milestoneRisk).toBeCloseTo(66.67, 2);
+        expect(first.category).toBe('MILESTONE');
     });
+});
 
-    test('delay risk bands: <= 49, <= 69, <= 84, above', () => {
-        const cases = [
-            [0, 'LOW'], [49, 'LOW'], [49.01, 'MODERATE'], [69, 'MODERATE'],
-            [69.01, 'HIGH'], [84, 'HIGH'], [84.01, 'CRITICAL'], [100, 'CRITICAL'],
-        ];
-        for (const [score, band] of cases) expect(delayBand(score), `score ${score}`).toBe(band);
-        expect(delayBand(null)).toBeNull();
+test.describe('Alert rules: Delay Risk and Risk Score', () => {
+    // 100 day baseline, half elapsed, one missed milestone, every task URGENT and critically blocked
+    const tasks = makeTasks(10, { priority: 'URGENT' });
+    const riskProject = (extra = {}) => ({
+        createdByUserId: 'owner', startDate: inDays(-50), endDate: inDays(50), baselineDurationDays: 100,
+        availableCapacity: 100, assignedEffort: 130, milestones: 'Beta', tasks, ...extra,
     });
+    const inputs = { milestones: [missed()], blockers: blockAll(tasks) };
 
-    test('risk score uses the approved weights and never re-weights a missing component', () => {
-        const components = {
-            predictedDelayRisk: 80, milestoneRisk: 50, resourceConstraintRisk: 30,
-            dependencyRisk: 20, dataQualityRisk: 10,
-        };
-        // 0.30x80 + 0.25x50 + 0.20x30 + 0.15x20 + 0.10x10
-        expect(riskScore(components)).toBeCloseTo(46.5, 8);
-        for (const key of Object.keys(components)) {
-            expect(riskScore({ ...components, [key]: null }), key).toBeNull();
-        }
-    });
-
-    test('predicted delay risk: weights, URGENT-only critical tasks (QA-09) and missing baseline (QA-08)', () => {
-        const baseline = { startDate: NOW, endDate: inDays(10) };
-        const tasks = [
-            ...makeTasks(2, { priority: 'URGENT' }),
-            ...makeTasks(4, { priority: 'HIGH' }),
-        ];
-        const inputs = { project: baseline, tasks, now: NOW, milestoneRisk: 0, resourceConstraintRisk: 0 };
-        // Timeline 0; open critical = 2 of 6 x 200 = 66.67 (HIGH tasks excluded); 0.30 x 66.67 = 20
-        expect(predictedDelayRisk(inputs)).toBeCloseTo(20, 8);
-        // Open critical saturates at 100 when half the tasks are URGENT
-        expect(predictedDelayRisk({ ...inputs, tasks: makeTasks(2, { priority: 'URGENT' }) })).toBeCloseTo(30, 8);
-
-        expect(predictedDelayRisk({ ...inputs, project: { startDate: null, endDate: inDays(10) } })).toBeNull();
-        expect(predictedDelayRisk({ ...inputs, project: { startDate: NOW, endDate: null } })).toBeNull();
-        expect(predictedDelayRisk({ ...inputs, project: { startDate: NOW, endDate: NOW } })).toBeNull();
-        expect(predictedDelayRisk({ ...inputs, milestoneRisk: null })).toBeNull();
-        expect(predictedDelayRisk({ ...inputs, resourceConstraintRisk: null })).toBeNull();
-        expect(predictedDelayRisk({ ...inputs, tasks: [] })).toBeNull();
-    });
-
-    test('dependency risk: N/A with no active tasks (QA-13); missing severity takes 8 points (QA-17)', () => {
-        expect(dependencyRisk([])).toBeNull();
-        expect(dependencyRisk(makeTasks(3, { status: 'CANCELLED', isBlocked: true }))).toBeNull();
-        // 1 blocked of 10: BTR 10, BSP 8 -> 0.6 x 10 + 0.4 x 8
-        const tasks = [...makeTasks(1, { isBlocked: true }), ...makeTasks(9)];
-        expect(dependencyRisk(tasks)).toBeCloseTo(9.2, 8);
-        expect(dependencyRisk(makeTasks(5))).toBe(0);
-        expect(dependencyRisk(makeTasks(20, { status: 'BLOCKED' }))).toBe(100);
-    });
-
-    test('milestone risk: N/A when a phase is complete without a verified date (QA-06)', () => {
-        const phase = (days, status = 'ACTIVE') => ({ id: randomUUID(), endDate: inDays(days), status, isDeleted: false });
-        expect(milestoneRisk([], NOW)).toBeNull();
-        expect(milestoneRisk([{ ...phase(5), endDate: null }], NOW)).toBeNull();
-        expect(milestoneRisk([phase(5), phase(-9, 'COMPLETED')], NOW)).toBeNull();
-        expect(milestoneRisk([phase(5)], NOW)).toBe(0);
-        expect(milestoneRisk([phase(5), phase(-1)], NOW)).toBe(50);
-        expect(milestoneRisk([phase(-1), phase(-2)], NOW)).toBe(100);
-    });
-
-    test('data quality risk counts only missing mandatory fields', () => {
-        const project = {
-            name: 'P', createdByUserId: 'u', status: 'ACTIVE',
-            startDate: NOW, endDate: inDays(5), milestones: 'Beta', phases: [],
-        };
-        const tasks = makeTasks(4);
-        expect(dataQualityRisk(project, tasks)).toBe(0);
-        // one of 6 project fields + 4 task statuses missing
-        expect(dataQualityRisk({ ...project, startDate: null }, tasks)).toBeCloseTo(10, 8);
-    });
-
-    test('project resource risk is N/A unless every assignee has capacity and effort', () => {
-        const tasks = [fullTask(), fullTask({ assigneeId: 'b', assignee: { id: 'b', fullName: 'Bo', isDeleted: false } })];
-        const both = { a: { capacity: 100, effort: 110 }, b: { capacity: 100, effort: 90 } };
-        // The most loaded person sets the project: U 110 -> 30 + 10 x 2.5
-        expect(projectResourceConstraintRisk(tasks, both)).toBeCloseTo(55, 8);
-        expect(projectResourceConstraintRisk(tasks, { a: both.a })).toBeNull();
-        expect(projectResourceConstraintRisk(tasks, {})).toBeNull();
-        expect(projectResourceConstraintRisk(makeTasks(3), both)).toBeNull();
-    });
-
-    test('resource alerts: severity from utilisation, N/A without capacity (QA-07)', () => {
-        const project = { tasks: progress(60, 60).concat([fullTask()]) };
-        const severityFor = (entry) =>
-            evaluateProjectConditions(makeProject(project), NOW, { capacityByUser: entry ? { a: entry } : {} })
-                .find((c) => c.key === 'resource:a')?.severity ?? null;
-
-        expect(severityFor({ capacity: 100, effort: 100 })).toBeNull(); // risk 30 is Low
-        expect(severityFor({ capacity: 100, effort: 101 })).toBe('MEDIUM');
-        expect(severityFor({ capacity: 100, effort: 120 })).toBe('HIGH'); // risk 80
-        expect(severityFor({ capacity: 100, effort: 129 })).toBe('HIGH'); // risk 89
-        expect(severityFor({ capacity: 100, effort: 130 })).toBe('CRITICAL'); // risk 90
-        for (const bad of [undefined, { capacity: null, effort: 90 }, { capacity: 100, effort: null }, { capacity: 0, effort: 5 }]) {
-            expect(severityFor(bad)).toBeNull();
-        }
-    });
-
-    // 100 day project, half elapsed, a milestone long overdue, one overloaded person
-    const riskProject = (extra = {}, taskExtra = {}) =>
-        makeProject({
-            createdByUserId: 'owner',
-            startDate: inDays(-50),
-            endDate: inDays(50),
-            phases: [{ id: 'p1', name: 'Beta', status: 'ACTIVE', endDate: inDays(-3), isDeleted: false }],
-            tasks: makeTasks(10, {
-                assigneeId: 'a',
-                assignee: { id: 'a', fullName: 'Ada', isDeleted: false },
-                priority: 'URGENT',
-                ...taskExtra,
-            }),
-            ...extra,
-        });
-    const withCapacity = (project, effort) =>
-        evaluateProjectConditions(project, NOW, { capacityByUser: { a: { capacity: 100, effort } } });
-
-    test('risk score and delay risk raise alerts with their approved bands', () => {
+    test('raise alerts with their approved bands and routing', () => {
         // Delay = 0.4x50 + 0.3x100 + 0.2x100 + 0.1x90 = 79 (High)
-        // Risk  = 0.3x79 + 0.25x100 + 0.2x90 + 0.15x92 + 0.1x0 = 80.5 (High)
-        const conditions = withCapacity(riskProject({}, { status: 'BLOCKED' }), 130);
+        // Risk  = 0.3x79 + 0.25x100 + 0.2x90 + 0.15x100 + 0.1x0 = 81.7 (High)
+        const conditions = conditionsFor(riskProject(), inputs);
         const delay = conditions.find((c) => c.key === 'schedule:delay-risk');
         const risk = conditions.find((c) => c.key === 'risk:score');
 
@@ -310,36 +264,65 @@ test.describe('GM-AI-001 calculations', () => {
         expect(delay.metadata.predictedDelayRisk).toBeCloseTo(79, 2);
         expect(delay.metadata.routing.guideTarget).toBe('Project Manager');
         expect(risk.severity).toBe('HIGH');
-        expect(risk.metadata.riskScore).toBeCloseTo(80.5, 2);
-        expect(risk.metadata.blockersWithDefaultSeverity).toBe(10);
+        expect(risk.metadata.riskScore).toBeCloseTo(81.7, 2);
         expect(risk.metadata.routing).toEqual({ role: 'ADMIN', guideTarget: 'Business Owner', slaHours: 4 });
+        expect(risk.metadata.formulaVersion).toBe('GM-AI-001 v2.1');
+        expect(risk.metadata.components.dependencyRisk).toBe(100);
     });
 
     test('a score above 89 is Critical and routes to the Executive Sponsor', () => {
-        // 20 blocked tasks give the maximum dependency risk of 100
-        const tasks = riskProject({}, { status: 'BLOCKED' }).tasks.concat(riskProject({}, { status: 'BLOCKED' }).tasks);
-        const project = riskProject({ startDate: inDays(-100), endDate: inDays(-1), tasks });
-        const risk = withCapacity(project, 1000).find((c) => c.key === 'risk:score');
+        // Timeline 100, every input at its maximum: delay 100, risk 0.3x100 + 25 + 20 + 15 = 90
+        const project = riskProject({ startDate: inDays(-100), assignedEffort: 1000 });
+        const risk = conditionFor(project, 'risk:score', inputs);
+        const delay = conditionFor(project, 'schedule:delay-risk', inputs);
         expect(risk.severity).toBe('CRITICAL');
         expect(risk.metadata.riskScore).toBeGreaterThan(89);
         expect(risk.metadata.routing).toEqual({ role: 'ADMIN', guideTarget: 'Executive Sponsor', slaHours: 0 });
+        expect(delay.severity).toBe('CRITICAL');
+        expect(delay.metadata.routing.guideTarget).toBe('Executive Sponsor');
     });
 
-    test('risk and delay alerts stay N/A when any input is missing', () => {
-        const keys = (conditions) => conditions.map((c) => c.key);
-        const blocked = { status: 'BLOCKED' };
-        // No capacity data at all
-        expect(keys(evaluateProjectConditions(riskProject({}, blocked), NOW))).not.toContain('risk:score');
-        // Missing baseline dates (QA-08)
-        expect(keys(withCapacity(riskProject({ startDate: null }, blocked), 130))).not.toContain('schedule:delay-risk');
-        expect(keys(withCapacity(riskProject({ startDate: null }, blocked), 130))).not.toContain('risk:score');
-        // A completed phase without a verified completion date (QA-06)
-        const phases = [{ id: 'p1', name: 'Done', status: 'COMPLETED', endDate: inDays(-3), isDeleted: false }];
-        expect(keys(withCapacity(riskProject({ phases }, blocked), 130))).not.toContain('risk:score');
-        // Low scores raise nothing
-        const calm = riskProject({ phases: [{ id: 'p1', name: 'B', status: 'ACTIVE', endDate: inDays(30), isDeleted: false }] }, { priority: 'LOW' });
-        expect(keys(withCapacity(calm, 50))).not.toContain('risk:score');
-        expect(keys(withCapacity(calm, 50))).not.toContain('schedule:delay-risk');
+    test('Low scores raise nothing', () => {
+        const calm = riskProject({ tasks: makeTasks(10, { priority: 'LOW' }), assignedEffort: 50 });
+        const keys = conditionsFor(calm, { milestones: [onTrack()], blockers: [] }).map((c) => c.key);
+        expect(keys).not.toContain('risk:score');
+        expect(keys).not.toContain('schedule:delay-risk');
+    });
+
+    test('data quality risk counts only missing mandatory fields', () => {
+        const project = {
+            name: 'P', createdByUserId: 'u', status: 'ACTIVE',
+            startDate: NOW, endDate: inDays(5), milestones: 'Beta', phases: [],
+        };
+        const open = makeTasks(4);
+        expect(dataQualityRisk(project, open)).toBe(0);
+        // one of 6 project fields + 4 task statuses missing
+        expect(dataQualityRisk({ ...project, startDate: null }, open)).toBeCloseTo(10, 8);
+    });
+});
+
+test.describe('Alert rules: confidence gate (GM-AI-001 section 6)', () => {
+    test('High allows full automation, Medium (Verify) adds the PM verification tag', () => {
+        expect(applyConfidenceGate('HIGH')).toEqual({ allowAutoEscalate: true, verifyTag: false, missingDataNotice: false });
+        expect(applyConfidenceGate('MEDIUM_VERIFY')).toEqual({ allowAutoEscalate: true, verifyTag: true, missingDataNotice: false });
+    });
+
+    test('Medium (Restricted) and Low (Hold) disable automatic escalation and show a missing-data notice', () => {
+        for (const rating of ['MEDIUM_RESTRICTED', 'LOW_HOLD']) {
+            expect(applyConfidenceGate(rating), rating).toMatchObject({ allowAutoEscalate: false, missingDataNotice: true });
+        }
+    });
+
+    test('a missing or unknown rating is treated as Low (Hold)', () => {
+        for (const rating of [undefined, null, '', 'high', 'SOMETHING']) {
+            expect(applyConfidenceGate(rating).allowAutoEscalate, String(rating)).toBe(false);
+        }
+        expect(confidenceMetadata(null)).toEqual({
+            score: null, rating: 'LOW_HOLD', pmVerificationRequired: true, missingDataNotice: true, autoEscalationAllowed: false,
+        });
+        expect(confidenceMetadata({ score: 82.5, rating: 'HIGH' })).toEqual({
+            score: 82.5, rating: 'HIGH', pmVerificationRequired: false, missingDataNotice: false, autoEscalationAllowed: true,
+        });
     });
 });
 

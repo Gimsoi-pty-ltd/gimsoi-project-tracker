@@ -45,15 +45,31 @@ const notificationsFor = (recipientId, projectName) =>
 const alertNotifications = async (recipientId, projectName) =>
     (await notificationsFor(recipientId, projectName)).filter((n) => n.title.includes(' ALERT]'));
 
-/** A project that meets every alert condition. */
-const createTroubledProject = async (clientId, creatorId, assigneeId) => {
-    const project = await createProject(clientId, creatorId, { endDate: inDays(-10) });
-    const phase = await addPhase(project.id, 'Milestone Beta', inDays(-5));
-    await addTasks(project.id, creatorId, 2, { assigneeId, dueDate: inDays(-5), phaseId: phase.id });
-    await addTasks(project.id, creatorId, 2, { assigneeId, status: 'BLOCKED' });
-    await addTasks(project.id, creatorId, 1, { assigneeId });
+/**
+ * A project with complete data, so its confidence rating is HIGH (GM-AI-001 section 6) and alerts
+ * may escalate automatically: every mandatory field, a sprint, and assigned tasks.
+ */
+const createReliableProject = async (clientId, creatorId, extra = {}, assigneeId = creatorId) => {
+    const project = await createProject(clientId, creatorId, {
+        startDate: inDays(-60), endDate: inDays(30), milestones: 'Beta', ...extra,
+    });
+    await prisma.sprint.create({ data: { name: 'Sprint 1', projectId: project.id } });
+    await addTasks(project.id, creatorId, 2, { assigneeId });
     return project;
 };
+
+/**
+ * A reliable project that meets every alert condition that has data today: 10 days past its end
+ * date (SCHEDULE, CRITICAL) and effort 44h against capacity 40h (RESOURCE, MEDIUM, risk 55).
+ */
+const createTroubledProject = (clientId, creatorId, assigneeId) =>
+    createReliableProject(
+        clientId, creatorId,
+        { endDate: inDays(-10), availableCapacity: 40, assignedEffort: 44 },
+        assigneeId,
+    );
+
+const metadataOf = (alert) => JSON.parse(alert.metadata);
 
 test.describe('Alert & Escalation API', () => {
     test.describe.configure({ timeout: 120_000 });
@@ -92,7 +108,7 @@ test.describe('Alert & Escalation API', () => {
         expect((await pmApi.post('/api/alerts/generate')).status()).toBe(201);
     });
 
-    test('generates health, schedule and milestone alerts, notifies the right people and does not duplicate', async ({
+    test('generates schedule and resource alerts, notifies the right people and does not duplicate', async ({
         pmApi, adminApi, internApi, clientApi, testClient,
     }) => {
         const [pmId, adminId, internId, clientUserId] = await Promise.all(
@@ -103,38 +119,58 @@ test.describe('Alert & Escalation API', () => {
         await addMember(project.id, clientUserId);
 
         const first = await generate(pmApi, project.id);
-        expect(first.count).toBe(3);
+        expect(first.count).toBe(2);
         expect(first.data.map((a) => `${a.category}:${a.severity}`).sort()).toEqual([
-            'HEALTH:CRITICAL',
-            'MILESTONE:HIGH',
+            'RESOURCE:MEDIUM',
             'SCHEDULE:CRITICAL',
         ]);
-        // No capacity or effort data exists, so resource, risk and delay alerts are N/A (GM-AI-001 s6, s7)
-        expect(first.data.some((a) => ['RESOURCE', 'RISK'].includes(a.category))).toBe(false);
+        // Health, milestone, dependency, delay and risk-score alerts are N/A: no milestone or blocker
+        // records exist (GM-AI-001 v2.1 sections 3 and 7)
+        expect(first.data.some((a) => ['HEALTH', 'MILESTONE', 'RISK'].includes(a.category))).toBe(false);
         expect(first.data.some((a) => a.title.startsWith('Delay risk'))).toBe(false);
 
-        // CRITICAL alerts, and only those, escalate automatically to an ADMIN
-        const escalations = await escalationsOf(project.id);
-        expect(escalations.map((e) => e.alert.severity)).toEqual(['CRITICAL', 'CRITICAL']);
-        for (const escalation of escalations) {
-            expect(escalation.targetRole).toBe('ADMIN');
-            expect(escalation.assignedToUser.role).toBe('ADMIN');
-        }
-        // The guide's target and SLA are recorded on the health escalation
-        const healthEscalation = escalations.find((e) => e.alert.category === 'HEALTH');
-        expect(healthEscalation.notes).toContain('Guide target: Business Owner and Sponsor. SLA: immediate.');
+        // The resource alert comes from the project's capacity and effort (44 / 40 = 110%, risk 55)
+        const resource = first.data.find((a) => a.category === 'RESOURCE');
+        expect(metadataOf(resource)).toMatchObject({
+            formulaVersion: 'GM-AI-001 v2.1',
+            utilisation: 110,
+            resourceConstraintRisk: 55,
+            routing: { role: 'PM', guideTarget: 'Project Manager', slaHours: 12 },
+            confidence: { rating: 'HIGH', autoEscalationAllowed: true },
+        });
+        expect(resource.subjectUserId).toBeNull();
 
-        expect(await alertNotifications(pmId, project.name)).toHaveLength(3);
-        expect(await alertNotifications(adminId, project.name)).toHaveLength(3); // all HIGH or CRITICAL
+        // Only the CRITICAL alert escalates automatically, to an ADMIN
+        const escalations = await escalationsOf(project.id);
+        expect(escalations.map((e) => e.alert.severity)).toEqual(['CRITICAL']);
+        expect(escalations[0].targetRole).toBe('ADMIN');
+        expect(escalations[0].assignedToUser.role).toBe('ADMIN');
+
+        expect(await alertNotifications(pmId, project.name)).toHaveLength(2);
+        expect(await alertNotifications(adminId, project.name)).toHaveLength(1); // HIGH or CRITICAL only
         expect(await alertNotifications(internId, project.name)).toHaveLength(0); // not a manager or the subject
         expect(await notificationsFor(clientUserId, project.name)).toHaveLength(0);
 
         const before = (await notificationsFor(pmId, project.name)).length;
         const second = await generate(pmApi, project.id);
         expect([second.count, second.updated.length, second.resolvedCount]).toEqual([0, 0, 0]);
-        expect(await alertsOf(project.id)).toHaveLength(3);
-        expect(await escalationsOf(project.id)).toHaveLength(2);
+        expect(await alertsOf(project.id)).toHaveLength(2);
+        expect(await escalationsOf(project.id)).toHaveLength(1);
         expect(await notificationsFor(pmId, project.name)).toHaveLength(before);
+    });
+
+    test('raises no health, milestone, dependency or risk alert without their data (N/A)', async ({
+        pmApi, testClient,
+    }) => {
+        const pmId = await userId(pmApi);
+        const project = await createReliableProject(testClient.id, pmId);
+        // Late phases are not milestones, a BLOCKED status is not a blocker record, task counts are not capacity
+        await addPhase(project.id, 'Late phase', inDays(-5));
+        await addTasks(project.id, pmId, 20, { assigneeId: pmId, status: 'BLOCKED', isBlocked: true, priority: 'URGENT', dueDate: inDays(-3) });
+
+        const run = await generate(pmApi, project.id);
+        expect([run.count, run.updated.length, run.resolvedCount]).toEqual([0, 0, 0]);
+        expect(await alertsOf(project.id)).toEqual([]);
     });
 
     test('concurrent runs create each alert and escalation once', async ({ pmApi, adminApi, testClient }) => {
@@ -143,71 +179,132 @@ test.describe('Alert & Escalation API', () => {
 
         const runs = await Promise.all([1, 2, 3].map(() => generate(pmApi, project.id)));
 
-        expect(runs.reduce((sum, run) => sum + run.count, 0)).toBe(3);
-        expect(await alertsOf(project.id)).toHaveLength(3);
-        expect(await escalationsOf(project.id)).toHaveLength(2);
+        expect(runs.reduce((sum, run) => sum + run.count, 0)).toBe(2);
+        expect(await alertsOf(project.id)).toHaveLength(2);
+        expect(await escalationsOf(project.id)).toHaveLength(1);
     });
 
-    test('updates a worsening alert, resolves a cleared one and alerts again on recurrence', async ({
+    test('updates a worsening resource alert, refreshes its figures, resolves a cleared one and alerts again on recurrence', async ({
         pmApi, adminApi, testClient,
     }) => {
         const [pmId, adminId] = await Promise.all([pmApi, adminApi].map(userId));
-        const project = await createProject(testClient.id, pmId);
-        const first = await addPhase(project.id, 'First', inDays(2));
+        const project = await createReliableProject(testClient.id, pmId, { availableCapacity: 100, assignedEffort: 101 });
+        const setEffort = (assignedEffort) =>
+            prisma.project.update({ where: { id: project.id }, data: { assignedEffort } });
 
         const created = await generate(pmApi, project.id);
-        expect(created.data.map((a) => [a.category, a.severity])).toEqual([['MILESTONE', 'MEDIUM']]);
+        expect(created.data.map((a) => [a.category, a.severity])).toEqual([['RESOURCE', 'MEDIUM']]); // risk 32.5
         expect(await alertNotifications(adminId, project.name)).toHaveLength(0);
         const alertId = created.data[0].id;
 
-        await prisma.phase.update({ where: { id: first.id }, data: { endDate: inDays(-1) } });
+        await setEffort(125); // risk 85
         const raised = await generate(pmApi, project.id);
         expect(raised.count).toBe(0);
         expect(raised.updated.map((a) => [a.id, a.severity])).toEqual([[alertId, 'HIGH']]);
         expect(await alertNotifications(pmId, project.name)).toHaveLength(2);
         expect(await alertNotifications(adminId, project.name)).toHaveLength(1);
 
-        // A second late milestone gets a separate alert
-        await addPhase(project.id, 'Second', inDays(-2));
-        expect((await generate(pmApi, project.id)).count).toBe(1);
+        // Same severity, newer figures: refreshed without a new notification
+        await setEffort(126);
+        const refreshed = await generate(pmApi, project.id);
+        expect([refreshed.count, refreshed.updated.length, refreshed.resolvedCount]).toEqual([0, 0, 0]);
+        expect(metadataOf(await prisma.alert.findUnique({ where: { id: alertId } })).assignedEffort).toBe(126);
+        expect(await alertNotifications(pmId, project.name)).toHaveLength(2);
 
-        await prisma.phase.updateMany({ where: { projectId: project.id }, data: { status: 'COMPLETED' } });
-        expect((await generate(pmApi, project.id)).resolvedCount).toBe(2);
+        await setEffort(80); // risk 0
+        expect((await generate(pmApi, project.id)).resolvedCount).toBe(1);
         const resolved = await list(pmApi, `/api/alerts?projectId=${project.id}&status=RESOLVED`);
-        expect(resolved.data).toHaveLength(2);
+        expect(resolved.data).toHaveLength(1);
 
-        await prisma.phase.update({ where: { id: first.id }, data: { status: 'ACTIVE' } });
+        await setEffort(101);
         const recurrence = await generate(pmApi, project.id);
         expect(recurrence.count).toBe(1);
         expect(recurrence.data[0].id).not.toBe(alertId);
     });
 
-    test('tracks increasing risk for each milestone separately', async ({ pmApi, testClient }) => {
+    test('resource alerts stay N/A without verified capacity and effort', async ({ pmApi, testClient }) => {
         const pmId = await userId(pmApi);
-        const project = await createProject(testClient.id, pmId);
-        const first = await addPhase(project.id, 'First', inDays(2));
-        await addPhase(project.id, 'Second', inDays(2));
+        const project = await createReliableProject(testClient.id, pmId, { availableCapacity: 100, assignedEffort: null });
+        expect((await generate(pmApi, project.id)).count).toBe(0);
 
-        const soon = await generate(pmApi, project.id);
-        expect(soon.data.map((a) => a.severity)).toEqual(['MEDIUM', 'MEDIUM']);
+        await prisma.project.update({ where: { id: project.id }, data: { assignedEffort: 150, availableCapacity: 0 } });
+        expect((await generate(pmApi, project.id)).count).toBe(0);
 
-        await prisma.phase.update({ where: { id: first.id }, data: { endDate: inDays(-1) } });
-        const overdue = await generate(pmApi, project.id);
-        expect(overdue.count).toBe(0);
-        expect(overdue.updated).toHaveLength(1);
-        expect(overdue.updated[0].severity).toBe('HIGH');
-        expect(overdue.updated[0].title).toContain('overdue');
+        await prisma.project.update({ where: { id: project.id }, data: { availableCapacity: 100 } });
+        const run = await generate(pmApi, project.id);
+        expect(run.data.map((a) => [a.category, a.severity])).toEqual([['RESOURCE', 'CRITICAL']]); // risk 100
+    });
+
+    test('gates automatic escalation by confidence but still creates and notifies the alert', async ({
+        pmApi, adminApi, testClient,
+    }) => {
+        const [pmId, adminId] = await Promise.all([pmApi, adminApi].map(userId));
+        // No sprint, no start date, no milestone information: below 75% confidence
+        const project = await createProject(testClient.id, pmId, { endDate: inDays(-10) });
+        await addTasks(project.id, pmId, 2, { assigneeId: pmId });
+
+        const run = await generate(pmApi, project.id);
+        expect(run.data.map((a) => `${a.category}:${a.severity}`)).toEqual(['SCHEDULE:CRITICAL']);
+        const { confidence } = metadataOf(run.data[0]);
+        expect(['MEDIUM_RESTRICTED', 'LOW_HOLD']).toContain(confidence.rating);
+        expect(confidence).toMatchObject({ autoEscalationAllowed: false, missingDataNotice: true });
+
+        // Created and notified, but not escalated automatically
+        expect(await escalationsOf(project.id)).toHaveLength(0);
+        const [notice] = await alertNotifications(adminId, project.name);
+        expect(notice.message).toContain('not escalated automatically');
+
+        // A manual escalation is still allowed
+        const manual = await escalate(pmApi, { alertId: run.data[0].id });
+        expect(manual.status()).toBe(201);
+        expect((await manual.json()).data.targetRole).toBe('ADMIN');
+    });
+
+    test('escalates automatically once the data improves and confidence recovers', async ({
+        pmApi, adminApi, testClient,
+    }) => {
+        const [pmId] = await Promise.all([pmApi, adminApi].map(userId));
+        const project = await createProject(testClient.id, pmId, { endDate: inDays(-10) });
+        await addTasks(project.id, pmId, 2, { assigneeId: pmId });
+
+        const gated = await generate(pmApi, project.id);
+        expect(gated.count).toBe(1);
+        expect(await escalationsOf(project.id)).toHaveLength(0);
+
+        // Complete the mandatory data, link a sprint
+        await prisma.project.update({ where: { id: project.id }, data: { startDate: inDays(-60), milestones: 'Beta' } });
+        await prisma.sprint.create({ data: { name: 'Sprint 1', projectId: project.id } });
+
+        const recovered = await generate(pmApi, project.id);
+        expect(recovered.count).toBe(0); // the same alert, not a new one
+        const [escalation] = await escalationsOf(project.id);
+        expect([escalation.targetRole, escalation.assignedToUser.role]).toEqual(['ADMIN', 'ADMIN']);
+        expect(metadataOf(escalation.alert).confidence).toMatchObject({ rating: 'HIGH', autoEscalationAllowed: true });
+        // The automatic escalation is the alert's one unresolved escalation
+        expect((await escalate(pmApi, { alertId: escalation.alertId })).status()).toBe(409);
+    });
+
+    test('tags alerts for PM verification between 75% and 80% confidence', async ({ pmApi, adminApi, testClient }) => {
+        const [pmId, adminId] = await Promise.all([pmApi, adminApi].map(userId));
+        // Valid dates but no milestone information, no sprint and unassigned tasks: about 75.8%
+        const project = await createProject(testClient.id, pmId, { startDate: inDays(-60), endDate: inDays(-10) });
+        await addTasks(project.id, pmId, 2);
+
+        const run = await generate(pmApi, project.id);
+        const { confidence } = metadataOf(run.data[0]);
+        expect(confidence).toMatchObject({ rating: 'MEDIUM_VERIFY', pmVerificationRequired: true, autoEscalationAllowed: true });
+        expect((await alertNotifications(adminId, project.name))[0].title).toContain('[PM VERIFY]');
+        // Verification does not stop the CRITICAL alert escalating
+        expect(await escalationsOf(project.id)).toHaveLength(1);
     });
 
     test('moves an escalation to an ADMIN when its alert becomes critical', async ({
         pmApi, adminApi, testClient,
     }) => {
         const [pmId] = await Promise.all([pmApi, adminApi].map(userId));
-        const project = await createProject(testClient.id, pmId);
-        await addTasks(project.id, pmId, 6, { status: 'DONE' });
-        await addTasks(project.id, pmId, 4);
+        const project = await createReliableProject(testClient.id, pmId, { endDate: inDays(-3) });
         const alert = (await generate(pmApi, project.id)).data[0];
-        expect(alert.severity).toBe('HIGH');
+        expect(alert.severity).toBe('HIGH'); // 3 days overdue
         expect(await escalationsOf(project.id)).toHaveLength(0);
 
         const res = await escalate(pmApi, { alertId: alert.id });
@@ -215,8 +312,7 @@ test.describe('Alert & Escalation API', () => {
         const original = (await res.json()).data;
         expect([original.targetRole, original.assignedToUserId]).toEqual(['PM', pmId]);
 
-        const done = await prisma.task.findMany({ where: { projectId: project.id, status: 'DONE' }, take: 3 });
-        await prisma.task.updateMany({ where: { id: { in: done.map((t) => t.id) } }, data: { status: 'TODO' } });
+        await prisma.project.update({ where: { id: project.id }, data: { endDate: inDays(-8) } }); // 7+ days is CRITICAL
         await generate(pmApi, project.id);
 
         const [moved, ...others] = await escalationsOf(project.id);
@@ -263,7 +359,7 @@ test.describe('Alert & Escalation API', () => {
         pmApi, adminApi, internApi, testClient,
     }) => {
         const [pmId, adminId, internId] = await Promise.all([pmApi, adminApi, internApi].map(userId));
-        const project = await createProject(testClient.id, pmId, { endDate: inDays(-10) });
+        const project = await createReliableProject(testClient.id, pmId, { endDate: inDays(-10) });
         const other = await createProject(testClient.id, pmId);
         const critical = (await generate(pmApi, project.id)).data[0];
         expect(critical.severity).toBe('CRITICAL');
@@ -285,9 +381,9 @@ test.describe('Alert & Escalation API', () => {
 
     test('allows only one unresolved escalation per alert under concurrency', async ({ pmApi, testClient }) => {
         const pmId = await userId(pmApi);
-        const project = await createProject(testClient.id, pmId);
-        await addPhase(project.id, 'Late', inDays(-2));
+        const project = await createProject(testClient.id, pmId, { endDate: inDays(-2) });
         const alert = (await generate(pmApi, project.id)).data[0];
+        expect(alert.severity).toBe('HIGH');
 
         const responses = await Promise.all([1, 2].map(() => escalate(pmApi, { alertId: alert.id })));
 
@@ -327,8 +423,9 @@ test.describe('Alert & Escalation API', () => {
         const project = await createTroubledProject(testClient.id, pmId, internId);
         const path = `/api/alerts?projectId=${project.id}`;
         await generate(pmApi, project.id);
-        // Resource and risk alerts need capacity data that does not exist yet, so store them directly
-        // (after generating, because a run resolves open alerts whose condition no longer applies)
+        // Health, milestone and risk alerts need data that does not exist yet, and per-person resource
+        // alerts are not generated, so store them directly to test visibility (after generating,
+        // because a run resolves open alerts whose condition no longer applies)
         const storeAlert = (key, category, subjectUserId = null) =>
             prisma.alert.create({
                 data: {
@@ -339,6 +436,8 @@ test.describe('Alert & Escalation API', () => {
         await storeAlert(`resource:${internId}`, 'RESOURCE', internId);
         await storeAlert(`resource:${pmId}`, 'RESOURCE', pmId);
         await storeAlert('risk:score', 'RISK');
+        await storeAlert('health', 'HEALTH');
+        await storeAlert('milestone:risk', 'MILESTONE');
 
         // Not a member: nothing, even when asking for the project by id
         expect((await list(internApi, path)).data).toEqual([]);
@@ -347,7 +446,7 @@ test.describe('Alert & Escalation API', () => {
         await addMember(project.id, internId);
         await addMember(project.id, clientUserId);
 
-        // An intern sees resource alerts about themself only
+        // An intern sees resource alerts about themself only (not the project-level one)
         const internAlerts = (await list(internApi, path)).data;
         expect(internAlerts.filter((a) => a.category === 'RESOURCE').map((a) => a.subjectUserId)).toEqual([internId]);
 
@@ -364,10 +463,10 @@ test.describe('Alert & Escalation API', () => {
             expect(escalation.assignedToUser?.email).toBeUndefined();
         }
 
-        // 3 generated alerts and 3 stored ones
+        // 2 generated alerts and 5 stored ones
         const page1 = await list(pmApi, `${path}&limit=4`);
         const page2 = await list(pmApi, `${path}&limit=4&cursor=${page1.nextCursor}`);
-        expect([page1.count, page2.count, page2.nextCursor]).toEqual([4, 2, null]);
-        expect(new Set([...page1.data, ...page2.data].map((a) => a.id)).size).toBe(6);
+        expect([page1.count, page2.count, page2.nextCursor]).toEqual([4, 3, null]);
+        expect(new Set([...page1.data, ...page2.data].map((a) => a.id)).size).toBe(7);
     });
 });

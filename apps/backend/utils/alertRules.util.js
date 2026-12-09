@@ -1,6 +1,6 @@
 /**
  * Pure alert and escalation rules (no database access), so that threshold
- * boundaries and routing order can be tested directly.
+ * boundaries and routing order can be tested directly. Scores follow GM-AI-001 v2.1.
  */
 import ROLES from "../constants/roles.js";
 import {
@@ -8,23 +8,29 @@ import {
   ALERT_ROUTING,
   ALERT_SEVERITY,
   ALERT_THRESHOLDS,
+  CONFIDENCE_GATE,
+  CONFIDENCE_RATING,
   ESCALATION_ROUTING,
+  FORMULA_VERSION,
   HEALTH_CLASSIFICATION,
 } from "../constants/alert.constants.js";
-import { calculateProjectHealth } from "./projectHealth.util.js";
 import {
-  blockersWithDefaultSeverity,
+  blockersMissingSeverity,
   dataQualityRisk,
-  delayBand,
-  dependencyRisk,
   daysUntil,
-  milestoneRisk,
+  delayBand,
+  dependencyHealth,
+  dependencyRisk,
+  healthBand,
+  milestoneHealth,
   predictedDelayRisk,
+  projectHealthScore,
   projectResourceConstraintRisk,
-  resourceConstraintRisk,
+  resourceHealth,
   resourceUtilisation,
   riskBand,
   riskScore,
+  scheduleHealth,
 } from "./projectRisk.util.js";
 
 export { daysUntil };
@@ -35,8 +41,7 @@ const isPastDue = (dueDate, now) => Boolean(dueDate) && daysUntil(dueDate, now) 
 const toDateString = (date) => new Date(date).toISOString().split("T")[0];
 const percentOf = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 const countDone = (tasks) => tasks.filter((t) => t.status === "DONE").length;
-const isOpen = (task) => task.status !== "DONE" && task.status !== "CANCELLED";
-const round2 = (value) => Math.round(value * 100) / 100;
+const round2 = (value) => (typeof value === "number" ? Math.round(value * 100) / 100 : null);
 
 // Band names from the guide mapped to alert severities. LOW raises no alert.
 const BAND_SEVERITY = Object.freeze({
@@ -46,7 +51,7 @@ const BAND_SEVERITY = Object.freeze({
   CRITICAL: ALERT_SEVERITY.CRITICAL,
 });
 
-// Escalation target by severity for risk-score, resource and delay-risk alerts.
+// Escalation target by severity for risk-score and resource alerts.
 const routingForRiskSeverity = (severity) => {
   if (severity === ALERT_SEVERITY.CRITICAL) return ALERT_ROUTING.EXECUTIVE;
   if (severity === ALERT_SEVERITY.HIGH) return ALERT_ROUTING.BUSINESS_OWNER;
@@ -57,42 +62,90 @@ const routingForRiskSeverity = (severity) => {
 const routingForDelaySeverity = (severity) =>
   severity === ALERT_SEVERITY.CRITICAL ? ALERT_ROUTING.EXECUTIVE : ALERT_ROUTING.PM_REVIEW;
 
-const healthAlerts = (project, tasks, now) => {
-  if (tasks.length === 0) return [];
+/**
+ * Every score a project's alerts depend on, each `null` (N/A) when an input is missing.
+ *
+ * @param {Object} project
+ * @param {Array} tasks - active, non-deleted, non-cancelled tasks
+ * @param {Date} now
+ * @param {{ milestones?: Array, blockers?: Array }} inputs - milestone and blocker
+ *   records. The database has neither table yet, so callers pass nothing and the
+ *   Milestone, Dependency and Health scores stay N/A. Phases are not milestones and
+ *   the `isBlocked` flag is not a blocker record, so neither stands in.
+ */
+const computeScores = (project, tasks, now, { milestones, blockers } = {}) => {
+  const schedule = scheduleHealth(tasks, now);
+  const milestone = milestoneHealth(milestones ?? [], now);
+  const milestoneRiskScore = typeof milestone === "number" ? 100 - milestone : null;
+  const dependencyRiskScore = dependencyRisk(tasks, blockers);
+  const resourceRisk = projectResourceConstraintRisk(project);
 
-  const closedTasks = countDone(tasks);
-  const health = calculateProjectHealth({
-    percentComplete: percentOf(closedTasks, tasks.length),
-    // The shared utility applies its overdue penalty to any past date, so pass
-    // one only once the project's due day has ended.
-    plannedEndDate: isPastDue(project.endDate, now) ? new Date(0) : null,
-    openTasks: tasks.length - closedTasks,
-    closedTasks,
+  const health = projectHealthScore({
+    schedule,
+    milestone,
+    dependency: dependencyHealth(dependencyRiskScore),
+    resource: resourceHealth(resourceRisk),
+  });
+  const delay = predictedDelayRisk({
+    project,
+    tasks,
+    now,
+    milestoneRisk: milestoneRiskScore,
+    resourceConstraintRisk: resourceRisk,
+  });
+  const dataQuality = dataQualityRisk(project, tasks);
+  const risk = riskScore({
+    predictedDelayRisk: delay,
+    milestoneRisk: milestoneRiskScore,
+    resourceConstraintRisk: resourceRisk,
+    dependencyRisk: dependencyRiskScore,
+    dataQualityRisk: dataQuality,
   });
 
-  if (health.score >= ALERT_THRESHOLDS.HEALTH_WARNING) return [];
+  return {
+    schedule,
+    milestone,
+    milestoneRisk: milestoneRiskScore,
+    dependencyRisk: dependencyRiskScore,
+    resourceRisk,
+    health,
+    delay,
+    dataQuality,
+    risk,
+  };
+};
 
-  const isCritical = health.score < ALERT_THRESHOLDS.HEALTH_CRITICAL;
+/** Project Health, Formula A. N/A (no alert) unless all four components exist. */
+const healthAlerts = (project, scores) => {
+  const band = healthBand(scores.health);
+  if (!band || band === "HEALTHY") return [];
+
+  const isCritical = band === "CRITICAL";
   const threshold = isCritical
     ? ALERT_THRESHOLDS.HEALTH_CRITICAL
     : ALERT_THRESHOLDS.HEALTH_WARNING;
-  // Classified here: the shared utility's `status` uses different bands.
   const classification = isCritical
     ? HEALTH_CLASSIFICATION.CRITICAL
     : HEALTH_CLASSIFICATION.NEEDS_ATTENTION;
+  const score = round2(scores.health);
 
   return [
     {
       key: "health",
       category: ALERT_CATEGORY.HEALTH,
       severity: isCritical ? ALERT_SEVERITY.CRITICAL : ALERT_SEVERITY.HIGH,
-      title: `${isCritical ? "Critical health" : "Health needs attention"}: Project "${project.name}" (score ${health.score})`,
-      message: `Project health score is ${health.score}, below the threshold of ${threshold}. Classification: ${classification}.`,
+      title: `${isCritical ? "Critical health" : "Health needs attention"}: Project "${project.name}" (score ${score})`,
+      message: `Project health score is ${score}, below the threshold of ${threshold}. Classification: ${classification}.`,
       metadata: {
-        score: health.score,
+        formulaVersion: FORMULA_VERSION,
+        score,
         classification,
-        taskCompletionRate: health.taskCompletionRate,
-        isOverdue: health.isOverdue,
+        components: {
+          schedule: round2(scores.schedule),
+          milestone: round2(scores.milestone),
+          dependency: round2(dependencyHealth(scores.dependencyRisk)),
+          resource: round2(resourceHealth(scores.resourceRisk)),
+        },
         routing: isCritical ? ALERT_ROUTING.HEALTH_CRITICAL : ALERT_ROUTING.PM_REVIEW,
       },
     },
@@ -124,152 +177,107 @@ const scheduleAlerts = (project, tasks, now) => {
 };
 
 /**
- * Resource Constraint Risk per person from verified capacity and effort (section 7).
- * A person without both values is N/A: no alert, and task count is never a proxy.
+ * Resource Constraint Risk from the project's verified available capacity (C) and
+ * assigned effort (E). N/A, with no alert, if either is missing or C <= 0. Task
+ * counts are never a capacity proxy.
  */
-const resourceAlerts = (project, tasks, capacityByUser) => {
-  const assignees = new Map();
-  for (const task of tasks) {
-    if (!isOpen(task) || !task.assignee || task.assignee.isDeleted) continue;
-    assignees.set(task.assigneeId, task.assignee);
-  }
+const resourceAlerts = (project, scores) => {
+  const severity = BAND_SEVERITY[riskBand(scores.resourceRisk)];
+  if (!severity) return [];
 
-  const alerts = [];
-  for (const [assigneeId, assignee] of assignees) {
-    const { capacity, effort } = capacityByUser[assigneeId] || {};
-    const utilisation = resourceUtilisation(capacity, effort);
-    const risk = resourceConstraintRisk(utilisation);
-    const severity = BAND_SEVERITY[riskBand(risk)];
-    if (!severity) continue;
-
-    alerts.push({
-      key: `resource:${assigneeId}`,
+  const utilisation = resourceUtilisation(project.availableCapacity, project.assignedEffort);
+  return [
+    {
+      key: "resource:project",
       category: ALERT_CATEGORY.RESOURCE,
       severity,
-      subjectUserId: assigneeId,
-      title: `Resource constraint: ${assignee.fullName} overloaded in "${project.name}"`,
-      message: `${assignee.fullName} is at ${round2(utilisation)}% utilisation (${effort} of ${capacity}). Resource constraint risk is ${round2(risk)}.`,
+      title: `Resource constraint: Project "${project.name}" at ${round2(utilisation)}% utilisation`,
+      message: `Assigned effort ${project.assignedEffort} against available capacity ${project.availableCapacity} is ${round2(utilisation)}% utilisation. Resource constraint risk is ${round2(scores.resourceRisk)}.`,
       metadata: {
-        assigneeId,
-        assigneeName: assignee.fullName,
+        formulaVersion: FORMULA_VERSION,
+        availableCapacity: project.availableCapacity,
+        assignedEffort: project.assignedEffort,
         utilisation: round2(utilisation),
-        resourceConstraintRisk: round2(risk),
+        resourceConstraintRisk: round2(scores.resourceRisk),
         routing: routingForRiskSeverity(severity),
       },
-    });
-  }
-  return alerts;
+    },
+  ];
 };
 
 /**
- * Risk Score (section 5.3) and Predicted Delay Risk (section 8). Each is N/A, with
- * no alert, unless every component is available. Today that needs capacity data.
+ * Milestone Risk = 100 - Milestone Health. N/A (no alert) without milestone
+ * records. The band reuses the Risk Score bands (pending approval).
  */
-const riskScoreAlerts = (project, tasks, now, capacityByUser) => {
-  const milestone = milestoneRisk(project.phases, now);
-  const resource = projectResourceConstraintRisk(tasks, capacityByUser);
-  const delay = predictedDelayRisk({
-    project,
-    tasks,
-    now,
-    milestoneRisk: milestone,
-    resourceConstraintRisk: resource,
-  });
-  const dependency = dependencyRisk(tasks);
-  const dataQuality = dataQualityRisk(project, tasks);
-  const score = riskScore({
-    predictedDelayRisk: delay,
-    milestoneRisk: milestone,
-    resourceConstraintRisk: resource,
-    dependencyRisk: dependency,
-    dataQualityRisk: dataQuality,
-  });
+const milestoneAlerts = (project, scores) => {
+  const band = riskBand(scores.milestoneRisk);
+  const severity = BAND_SEVERITY[band];
+  if (!severity) return [];
 
+  return [
+    {
+      key: "milestone:risk",
+      category: ALERT_CATEGORY.MILESTONE,
+      severity,
+      title: `Milestone risk ${band.toLowerCase()}: Project "${project.name}" (score ${round2(scores.milestoneRisk)})`,
+      message: `Milestone risk is ${round2(scores.milestoneRisk)} (${band}).`,
+      metadata: {
+        formulaVersion: FORMULA_VERSION,
+        milestoneRisk: round2(scores.milestoneRisk),
+        milestoneHealth: round2(scores.milestone),
+        band,
+      },
+    },
+  ];
+};
+
+/**
+ * Risk Score and Predicted Delay Risk. Each is N/A, with no alert, unless every
+ * component is available.
+ */
+const riskScoreAlerts = (project, tasks, scores, blockers) => {
   const alerts = [];
 
-  const delaySeverity = BAND_SEVERITY[delayBand(delay)];
+  const delaySeverity = BAND_SEVERITY[delayBand(scores.delay)];
   if (delaySeverity) {
     alerts.push({
       key: "schedule:delay-risk",
       category: ALERT_CATEGORY.SCHEDULE,
       severity: delaySeverity,
-      title: `Delay risk ${delayBand(delay).toLowerCase()}: Project "${project.name}" (score ${round2(delay)})`,
-      message: `Predicted delay risk is ${round2(delay)} (${delayBand(delay)}).`,
+      title: `Delay risk ${delayBand(scores.delay).toLowerCase()}: Project "${project.name}" (score ${round2(scores.delay)})`,
+      message: `Predicted delay risk is ${round2(scores.delay)} (${delayBand(scores.delay)}).`,
       metadata: {
-        predictedDelayRisk: round2(delay),
-        category: delayBand(delay),
+        formulaVersion: FORMULA_VERSION,
+        predictedDelayRisk: round2(scores.delay),
+        category: delayBand(scores.delay),
         routing: routingForDelaySeverity(delaySeverity),
       },
     });
   }
 
-  const riskSeverity = BAND_SEVERITY[riskBand(score)];
+  const riskSeverity = BAND_SEVERITY[riskBand(scores.risk)];
   if (riskSeverity) {
     alerts.push({
       key: "risk:score",
       category: ALERT_CATEGORY.RISK,
       severity: riskSeverity,
-      title: `Project risk ${riskBand(score).toLowerCase()}: "${project.name}" (score ${round2(score)})`,
-      message: `Project risk score is ${round2(score)} (${riskBand(score)}).`,
+      title: `Project risk ${riskBand(scores.risk).toLowerCase()}: "${project.name}" (score ${round2(scores.risk)})`,
+      message: `Project risk score is ${round2(scores.risk)} (${riskBand(scores.risk)}).`,
       metadata: {
-        riskScore: round2(score),
-        band: riskBand(score),
+        formulaVersion: FORMULA_VERSION,
+        riskScore: round2(scores.risk),
+        band: riskBand(scores.risk),
         components: {
-          predictedDelayRisk: round2(delay),
-          milestoneRisk: round2(milestone),
-          resourceConstraintRisk: round2(resource),
-          dependencyRisk: round2(dependency),
-          dataQualityRisk: round2(dataQuality),
+          predictedDelayRisk: round2(scores.delay),
+          milestoneRisk: round2(scores.milestoneRisk),
+          resourceConstraintRisk: round2(scores.resourceRisk),
+          dependencyRisk: round2(scores.dependencyRisk),
+          dataQualityRisk: round2(scores.dataQuality),
         },
-        blockersWithDefaultSeverity: blockersWithDefaultSeverity(tasks),
+        blockersMissingSeverity: blockersMissingSeverity(tasks, blockers),
         routing: routingForRiskSeverity(riskSeverity),
       },
     });
-  }
-
-  return alerts;
-};
-
-const milestoneAlerts = (project, tasks, now) => {
-  const alerts = [];
-
-  for (const phase of project.phases) {
-    if (phase.isDeleted || phase.status === "COMPLETED" || !phase.endDate) continue;
-
-    const days = daysUntil(phase.endDate, now);
-    const phaseTasks = tasks.filter((t) => t.phaseId === phase.id);
-    const progress =
-      phaseTasks.length > 0 ? (countDone(phaseTasks) / phaseTasks.length) * 100 : 0;
-    const base = {
-      key: `milestone:${phase.id}`,
-      category: ALERT_CATEGORY.MILESTONE,
-      metadata: {
-        phaseId: phase.id,
-        phaseName: phase.name,
-        endDate: phase.endDate,
-        daysToMilestone: days,
-        phaseProgress: Math.round(progress),
-      },
-    };
-
-    if (days < 0) {
-      alerts.push({
-        ...base,
-        severity: ALERT_SEVERITY.HIGH,
-        title: `Milestone overdue: "${phase.name}" in "${project.name}"`,
-        message: `Milestone "${phase.name}" was due on ${toDateString(phase.endDate)} and is still ${phase.status}.`,
-      });
-    } else if (
-      days <= ALERT_THRESHOLDS.MILESTONE_UPCOMING_DAYS &&
-      progress < ALERT_THRESHOLDS.MILESTONE_MIN_PROGRESS_PERCENT
-    ) {
-      alerts.push({
-        ...base,
-        severity: ALERT_SEVERITY.MEDIUM,
-        title: `Milestone at risk: "${phase.name}" in "${project.name}"`,
-        message: `Milestone "${phase.name}" is due in ${days} day(s) with ${Math.round(progress)}% completion.`,
-      });
-    }
   }
 
   return alerts;
@@ -283,24 +291,43 @@ const milestoneAlerts = (project, tasks, now) => {
  *
  * @param {Object} project
  * @param {Date} [now]
- * @param {{ capacityByUser?: Object }} [inputs] - `capacityByUser` is
- *   `{ [userId]: { capacity, effort } }` in matching units. The database holds no
- *   capacity or effort yet, so callers pass nothing and resource, risk-score and
- *   delay-risk alerts stay N/A (GM-AI-001 sections 6 and 7).
+ * @param {{ milestones?: Array, blockers?: Array }} [inputs] - milestone and blocker
+ *   records. The database has neither yet, so callers pass nothing and Milestone,
+ *   Dependency, Health, Delay Risk and Risk Score stay N/A (GM-AI-001 sections 2 and 7).
  */
 export const evaluateProjectConditions = (project, now = new Date(), inputs = {}) => {
   if (project.status !== "ACTIVE") return [];
 
-  const capacityByUser = inputs.capacityByUser || {};
   const tasks = project.tasks.filter((t) => !t.isDeleted && t.status !== "CANCELLED");
+  const scores = computeScores(project, tasks, now, inputs);
 
   return [
-    ...healthAlerts(project, tasks, now),
+    ...healthAlerts(project, scores),
     ...scheduleAlerts(project, tasks, now),
-    ...riskScoreAlerts(project, tasks, now, capacityByUser),
-    ...resourceAlerts(project, tasks, capacityByUser),
-    ...milestoneAlerts(project, tasks, now),
+    ...riskScoreAlerts(project, tasks, scores, inputs.blockers),
+    ...resourceAlerts(project, scores),
+    ...milestoneAlerts(project, scores),
   ];
+};
+
+/**
+ * What a confidence rating allows (section 6). A missing or unknown rating is
+ * treated as LOW_HOLD, so a failed confidence lookup never enables automation.
+ */
+export const applyConfidenceGate = (rating) =>
+  CONFIDENCE_GATE[rating] ?? CONFIDENCE_GATE[CONFIDENCE_RATING.LOW_HOLD];
+
+/** Confidence block stored in an alert's metadata. */
+export const confidenceMetadata = (confidence) => {
+  const rating = CONFIDENCE_GATE[confidence?.rating] ? confidence.rating : CONFIDENCE_RATING.LOW_HOLD;
+  const gate = applyConfidenceGate(rating);
+  return {
+    score: typeof confidence?.score === "number" ? confidence.score : null,
+    rating,
+    pmVerificationRequired: gate.verifyTag,
+    missingDataNotice: gate.missingDataNotice,
+    autoEscalationAllowed: gate.allowAutoEscalate,
+  };
 };
 
 export const targetRoleForSeverity = (severity) =>
