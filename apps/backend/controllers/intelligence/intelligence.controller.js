@@ -1,18 +1,18 @@
 import {
   getProjectHealthScore,
-} from "../services/intelligence/healthScore.service.js";
+} from "../../services/intelligence/healthScore.service.js";
 
 import {
   getProjectRiskScore,
-} from "../services/intelligence/riskScore.service.js";
+} from "../../services/intelligence/riskScore.service.js";
 
 import {
   getProjectDelayRisk,
-} from "../services/intelligence/delayRisk.service.js";
+} from "../../services/intelligence/delayRisk.service.js";
 
 import {
   getIntelligenceSummary,
-} from "../services/intelligence/intelligenceSummary.service.js";
+} from "../../services/intelligence/intelligenceSummary.service.js";
 
 export const getHealth = async (req, res, next) => {
   try {

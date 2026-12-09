@@ -1,7 +1,7 @@
 # Alert & Escalation Engine: File Guide (Task 3.3)
 
 What each file does, and how a request moves through them. For the rules, thresholds and API contract, see
-[`alert-escalation-engine.md`](./alert-escalation-engine.md). The calculations follow GM-AI-001 v2.0.
+[`alert-escalation-engine.md`](./alert-escalation-engine.md). The calculations follow GM-AI-001 v2.1.
 
 All paths are under `apps/backend/`.
 
@@ -29,6 +29,7 @@ Request
 | `utils/alertAccess.util.js` | Who sees what. ADMIN sees everything. PM and INTERN see projects they created or belong to. CLIENT sees no escalations. Interns do not receive `notes` or `escalatedByUserId`. |
 | `constants/permissions.js` | Permissions `VIEW_ALERTS`, `GENERATE_ALERTS`, `VIEW_ESCALATIONS`, `CREATE_ESCALATION`, given to the right roles. |
 | `prisma/schema.prisma` | Defines the `Escalation` and `Alert` tables. |
+| `prisma/migrations/20261209120000_add_project_sprint5_fields/` | Adds the Project capacity, effort, risk score and baseline fields the formulas read. |
 | `prisma/migrations/20261130120000_add_alerts_escalations/` | Creates those tables. The unique `openKey` on `Escalation` allows only one unresolved escalation per alert, even with concurrent requests. |
 
 ### `services/escalation.service.js`
@@ -50,22 +51,24 @@ Request
 | `routes/alert.route.js` | Defines `GET /api/alerts` (`VIEW_ALERTS`) and `POST /api/alerts/generate` (`GENERATE_ALERTS`, CSRF required). |
 | `schemas/alert.schema.js` | Validates list filters (`projectId`, `category`, `severity`, `status`, `limit`, `cursor`) and the optional `projectId` in the generate body. |
 | `controllers/alert.controller.js` | Reads the request, calls the service, returns 200 (list) or 201 (generate). |
-| `services/alert.service.js` | `evaluateAndGenerateAlerts` loads projects, evaluates their conditions, saves alerts (one open alert per project and condition), updates severity changes, notifies people, resolves alerts whose condition cleared, and triggers `autoEscalate`. `listAlerts` returns what the user may see. |
-| `utils/alertRules.util.js` | Pure rules (no database). Evaluates a project and returns alert conditions (health, schedule, risk, resource, milestone). Also the routing helpers: `targetRoleForAlert`, `shouldAutoEscalate`, `routingNote`, `resolveAssignee`. |
-| `utils/projectRisk.util.js` | The GM-AI-001 calculations: resource utilisation and constraint risk, Milestone Risk, Dependency Risk, Data Quality Risk, Predicted Delay Risk, Risk Score and the bands. Returns `null` (N/A) when an input is missing. |
-| `constants/alert.constants.js` | Categories, severities, statuses, thresholds, band limits, weights and the routing table. |
+| `services/alert.service.js` | `evaluateAndGenerateAlerts` loads projects, evaluates their conditions, reads the project's confidence rating from `services/confidence.service.js` (read only), saves alerts (one open alert per project and condition), updates severity changes and refreshes figures, notifies people, resolves alerts whose condition cleared, and triggers `autoEscalate` when confidence allows it. `listAlerts` returns what the user may see. |
+| `utils/alertRules.util.js` | Pure rules (no database). Evaluates a project and returns alert conditions (health, schedule, risk, resource, milestone). Also the routing helpers (`targetRoleForAlert`, `shouldAutoEscalate`, `routingNote`, `resolveAssignee`) and the confidence gate (`applyConfidenceGate`, `confidenceMetadata`). |
+| `utils/projectRisk.util.js` | The GM-AI-001 v2.1 calculations: Schedule, Milestone, Dependency and Resource Health, Project Health (Formula A), Resource Constraint Risk, Data Quality Risk, Predicted Delay Risk, Risk Score, the weight-sum assertion and the bands. Returns `null` (N/A) when an input is missing. |
+| `constants/alert.constants.js` | Categories, severities, statuses, thresholds, band limits, weights, blocker severity points, the confidence gate and the routing table. |
 
 ## Other files
 
 | File | What it does |
 |---|---|
 | `server.js` | Registers `/api/alerts` and `/api/escalations`. |
-| `tests/api/alert-rules.spec.js` | Tests rules, band boundaries, N/A cases and routing. No database needed. |
-| `tests/api/alerts-escalations.spec.js` | Tests the real API: permissions, validation, duplicate prevention, routing, notifications, visibility and paging. |
+| `tests/api/alert-formulas-v21.spec.js` | Tests the v2.1 formulas, the QA cases VAL-01 to VAL-04, N/A handling and band boundaries. No database needed. |
+| `tests/api/alert-rules.spec.js` | Tests which alerts fire, N/A cases, the confidence gate and routing. No database needed. |
+| `tests/api/alerts-escalations.spec.js` | Tests the real API: permissions, validation, duplicate prevention, routing, notifications, confidence gating, visibility and paging. |
 | `docs/alert-escalation-engine.md` | The rules, thresholds, routing table and API contract. |
 
 ## Rules to remember
 - Missing data means N/A and no alert. It is never turned into 0 and weights are never redistributed.
-- Resource, risk-score and delay-risk alerts need capacity and effort data, which the database does not hold yet, so they do not fire yet.
+- Health, milestone, dependency, delay-risk and risk-score alerts are N/A until milestone and blocker records exist. Resource alerts need `availableCapacity` and `assignedEffort` on the project.
+- Confidence gates automation only: below 75% an alert is still created but not escalated automatically. Manual escalation always works.
 - Escalation SLAs are recorded in the notes only. Nothing tracks or enforces them yet.
 - Recommendations (if added) must never create or escalate on their own. A person decides.

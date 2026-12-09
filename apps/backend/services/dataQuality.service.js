@@ -32,10 +32,28 @@ function getMissingFields(project) {
   if (!project.endDate) {
     missingFields.push("Project Due Date");
   }
+
   if (!project.milestones) {
-  missingFields.push("Milestone Information");
-}
+    missingFields.push("Milestone Information");
+  }
+
   return missingFields;
+}
+
+function getConsistencyIssues(project) {
+  const issues = [];
+
+  if (
+    project.startDate &&
+    project.endDate &&
+    project.startDate > project.endDate
+  ) {
+    issues.push(
+      "Project Start Date occurs after Project Due Date"
+    );
+  }
+
+  return issues;
 }
 
 function calculateDataQualityRisk(
@@ -43,9 +61,10 @@ function calculateDataQualityRisk(
   missingFields
 ) {
   return (
-    missingFields.length /
-    totalFields
-  ) * 100;
+    (missingFields.length /
+      totalFields) *
+    100
+  );
 }
 
 export async function getProjectDataQuality(
@@ -67,6 +86,18 @@ export async function getProjectDataQuality(
   const missingFields =
     getMissingFields(project);
 
+  const consistencyIssues =
+    getConsistencyIssues(project);
+
+  const completeness =
+    (
+      (
+        MANDATORY_FIELDS.length -
+        missingFields.length
+      ) /
+      MANDATORY_FIELDS.length
+    ) * 100;
+
   const risk =
     calculateDataQualityRisk(
       MANDATORY_FIELDS.length,
@@ -74,13 +105,20 @@ export async function getProjectDataQuality(
     );
 
   return {
-  qualityScore: 100 - risk,
-  dataQualityRisk: risk,
-  missingFieldCount:
-    missingFields.length,
-  missingFields,
-  isComplete:
-    missingFields.length === 0,
-};
+    qualityScore: 100 - risk,
 
+    dataQualityRisk: risk,
+
+    completeness,
+
+    missingFieldCount:
+      missingFields.length,
+
+    missingFields,
+
+    consistencyIssues,
+
+    isComplete:
+      missingFields.length === 0,
+  };
 }

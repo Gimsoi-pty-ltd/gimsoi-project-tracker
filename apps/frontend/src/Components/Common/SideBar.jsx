@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Home, FolderKanban, ListTodo, Users, PieChart, X, LogOut, ChevronDown } from "lucide-react";
+import {
+    Home,
+    FolderKanban,
+    ListTodo,
+    Users,
+    PieChart,
+    X,
+    LogOut,
+    ChevronDown,
+    Sparkles,
+} from "lucide-react";
 import { useProjectStore } from "../../store/projectStore";
 import { useAuthStore } from "../../store/authStore";
 import { hasPermission } from "../../utils/accessControl";
@@ -36,6 +46,7 @@ const isNavActive = (pathname, href) => {
 export default function Sidebar({ isOpen, onClose }) {
     const location = useLocation();
     const sidebarRef = React.useRef(null);
+    const scrollContainerRef = React.useRef(null);
     const navigate = useNavigate();
 
     const projects = useProjectStore((state) => state.projects);
@@ -119,7 +130,9 @@ export default function Sidebar({ isOpen, onClose }) {
         { label: "Users", icon: Users, href: "/users", permission: "VIEW_USERS" },
         { label: "Team Insights", icon: Users, href: "/teamInsights", permission: "VIEW_ANALYTICS" },
         { label: "Reports", icon: PieChart, href: "/reports", permission: "VIEW_REPORTS" },
-    ].filter((item) => hasPermission(authUser?.role, item.permission));
+        { label: "AI Recommendations", icon: Sparkles, href: "/recommendations", permission: "VIEW_ANALYTICS" },
+    ].filter((item) => !item.permission || hasPermission(authUser?.role, item.permission));
+
     return (
         <>
             {isOpen && (
@@ -209,7 +222,15 @@ export default function Sidebar({ isOpen, onClose }) {
                         )}
                     </div>
 
-                    <div className="flex-1 overflow-y-auto px-3 md:px-4">
+                    <div
+                       ref={scrollContainerRef}
+                         onWheel={(e) => {
+                        if (scrollContainerRef.current) {
+                        scrollContainerRef.current.scrollTop += e.deltaY;
+                      }
+                    }}
+                        className="flex-1 min-h-0 overflow-y-auto px-3 md:px-4"
+                       >
                         <div className="mb-8 md:mb-10">
                             <p className="px-4 md:px-6 mb-2 text-xs font-bold tracking-[1px] uppercase text-blue-200/60">
                                 Dashboard
