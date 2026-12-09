@@ -27,8 +27,10 @@ export const PERMISSIONS = {
         'VIEW_ALERTS', 'VIEW_ESCALATIONS'
     ],
     [ROLES.CLIENT]: [
+
         'VIEW_TASKS', 'VIEW_SPRINTS', 'VIEW_CLIENTS', 'VIEW_PROJECTS', 'VIEW_PHASES', 'VIEW_PROGRESS',
-        'VIEW_ALERTS'
+        'VIEW_ALERTS',
+        'VIEW_TASKS', 'VIEW_SPRINTS', 'VIEW_PROJECTS', 'VIEW_PHASES', 'VIEW_PROGRESS' // remove 'VIEW_CLIENTS' permission from the project
     ]
 };
 

@@ -167,3 +167,4 @@ apps/backend/cookies.txt
 # Zoho Catalyst — deployment config & credentials (never commit these)
 .catalystrc
 
+*.zip

@@ -1,4 +1,33 @@
-export async function getProjectDelayRisk(projectId) {
+import prisma from "../../lib/prisma.js";
+import { NotFoundError } from "../../utils/errors.js";
+
+export async function getProjectDelayRisk(
+  projectId
+) {
+  const project =
+    await prisma.project.findUnique({
+      where: {
+        id: String(projectId),
+      },
+    });
+
+  if (!project) {
+    throw new NotFoundError(
+      "Project not found"
+    );
+  }
+
+  const milestoneRisk = null;
+
+  const resourceConstraintRisk =
+    null;
+
+  const milestoneSlippage =
+    milestoneRisk;
+
+  const resourceConstraints =
+    resourceConstraintRisk;
+
   return {
     projectId,
     score: null,
@@ -8,8 +37,8 @@ export async function getProjectDelayRisk(projectId) {
     indicators: {
       timelineConsumption: null,
       openCriticalTasks: null,
-      milestoneSlippage: null,
-      resourceConstraints: null,
+      milestoneSlippage,
+      resourceConstraints,
     },
   };
 }
