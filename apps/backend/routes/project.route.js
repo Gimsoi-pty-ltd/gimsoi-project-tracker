@@ -1,4 +1,5 @@
 import express from "express";
+import { z } from "zod";
 import { verifyToken } from "../middleware/verify-token.middleware.js";
 import authorize, {
   authorizeEmployeeRecommendations
@@ -23,7 +24,7 @@ import { validate } from "../middleware/validate.middleware.js";
 import { createProjectSchema, updateProjectSchema } from "../schemas/project.schema.js";
 import { bulkUpdateTasksSchema, bulkDeleteTasksSchema } from "../schemas/task.schema.js";
 import { addMemberSchema, updateMemberRoleSchema } from "../schemas/projectMember.schema.js";
-
+const projectIdParams = z.object({ id: z.string().uuid("Project id must be a valid UUID") });
 
 const router = express.Router();
 
@@ -136,6 +137,7 @@ router.get(
   readLimiter,
   verifyToken,
   authorize("VIEW_PROJECTS"),
+  validate(projectIdParams, "params"),
   getProjectHealth
 );
 
