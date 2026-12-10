@@ -3,41 +3,41 @@ import { getProjectRiskScore } from "./riskScore.service.js";
 import { getProjectDelayRisk } from "./delayRisk.service.js";
 import { getProjectConfidence } from "./confidence.service.js";
 
-export async function getIntelligenceSummary(projectId) {
-  const [
-    health,
-    risk,
-    delayRisk,
-    confidence,
-  ] = await Promise.all([
-    getProjectHealthScore(projectId),
-    getProjectRiskScore(projectId),
-    getProjectDelayRisk(projectId),
-    getProjectConfidence(projectId),
-  ]);
+export async function getIntelligenceSummary(
+  projectId
+) {
+  const health =
+    await getProjectHealthScore(
+      projectId
+    );
 
-  const intelligenceStatus =
-    health?.status === "INCOMPLETE" ||
-    health?.status === "UNAVAILABLE" ||
+  const risk =
+    await getProjectRiskScore(
+      projectId
+    );
 
-    risk?.status === "INCOMPLETE" ||
-    risk?.status === "UNAVAILABLE" ||
-    risk?.level === "UNAVAILABLE" ||
+  const delayRisk =
+    await getProjectDelayRisk(
+      projectId
+    );
 
-    delayRisk?.status === "INCOMPLETE" ||
-    delayRisk?.status === "UNAVAILABLE" ||
-    delayRisk?.category === "UNAVAILABLE"
-
-      ? "PARTIAL"
-      : "COMPLETE";
+  const confidence =
+    await getProjectConfidence(
+      projectId
+    );
 
   return {
     projectId,
-    generatedAt: new Date().toISOString(),
-    intelligenceStatus,
+
+    generatedAt:
+      new Date().toISOString(),
+
     health,
+
     risk,
+
     delayRisk,
+
     confidence,
   };
 }

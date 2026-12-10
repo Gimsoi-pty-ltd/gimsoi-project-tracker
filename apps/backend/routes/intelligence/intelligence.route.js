@@ -15,25 +15,25 @@ const router = express.Router();
 
 router.get(
   "/projects/:id/health",
-  verifyToken,
+  
   getHealth
 );
 
 router.get(
   "/projects/:id/risk",
-  verifyToken,
+  
   getRisk
 );
 
 router.get(
   "/projects/:id/delay-risk",
-  verifyToken,
+  
   getDelayRisk
 );
 
 router.get(
   "/projects/:id/intelligence-summary",
-  verifyToken,
+  
   getSummary
 );
 
