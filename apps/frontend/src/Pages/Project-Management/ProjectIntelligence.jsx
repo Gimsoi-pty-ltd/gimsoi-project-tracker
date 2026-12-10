@@ -9,7 +9,7 @@ import RiskScoreCard from "../../Components/IntelligenceDashboard/metrics/RiskSc
 import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metrics/PredictedCompletionCard";
 
 import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
-import UpcomingMilestones from "../../Components/IntelligenceDashboard/milestones/UpcomingMilestones";
+import UpcomingMilestones from "../../Components/IntelligenceDashboard/ActiveAlerts/ActiveAlerts";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
 
 const ProjectIntelligence = () => {

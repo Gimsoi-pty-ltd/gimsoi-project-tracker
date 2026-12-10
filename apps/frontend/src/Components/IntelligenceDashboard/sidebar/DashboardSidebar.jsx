@@ -29,10 +29,10 @@ const DashboardSidebar = () => {
       icon: ChartColumnIncreasing,
       id: "delivery-performance"
     },
-    {
-      label: "Upcoming Milestones",
-      icon: CalendarDays,
-      id: "upcoming-milestones"
+   {
+  label: "Active Alerts",
+  icon: CalendarDays,
+  id: "upcoming-milestones",
     },
     {
       label: "Project Portfolio",
