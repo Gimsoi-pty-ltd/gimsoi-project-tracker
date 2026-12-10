@@ -23,8 +23,6 @@ export async function getProjectHealthScore(projectId) {
     throw new NotFoundError("Project not found");
   }
 
-  const totalTasks = project.tasks.length;
-
   const now = new Date();
 
 const completedEligibleTasks =
@@ -88,11 +86,179 @@ const svs = 100;
       )
     : null;
 
-  const milestoneHealth = null;
+let milestoneHealth = null;
+let dependencyHealth = null;
+let resourceHealth = null;
 
-  const dependencyHealth = null;
+if (
+  process.env.USE_PROXY_METRICS ===
+  "true"
+) {
 
-  const resourceHealth = null;
+  // Milestone Proxy
+  const totalPhases =
+    project.phases.length;
+
+  const completedPhases =
+    project.phases.filter(
+      (phase) =>
+        phase.status ===
+        "COMPLETED"
+    ).length;
+
+  milestoneHealth =
+    totalPhases > 0
+      ? (
+          completedPhases /
+          totalPhases
+        ) * 100
+      : 0;
+
+  // Dependency Proxy
+  const activeTasksForDependency =
+    project.tasks.filter(
+      (task) =>
+        task.status !==
+          "DONE" &&
+        task.status !==
+          "CANCELLED"
+    );
+
+  const blockedTasks =
+    activeTasksForDependency.filter(
+      (task) =>
+        task.status ===
+          "BLOCKED" ||
+        task.isBlocked
+    );
+
+  const btr =
+    activeTasksForDependency.length > 0
+      ? (
+          blockedTasks.length /
+          activeTasksForDependency.length
+        ) * 100
+      : 0;
+
+  let bsp =
+  blockedTasks.reduce(
+    (total, task) => {
+      switch (task.priority) {
+        case "URGENT":
+          return total + 25;
+
+        case "HIGH":
+          return total + 15;
+
+        case "MEDIUM":
+          return total + 8;
+
+        case "LOW":
+        default:
+          return total + 3;
+      }
+    },
+    0
+  );
+
+  bsp =
+    Math.min(
+      100,
+      bsp
+    );
+
+  const dependencyRisk =
+    Math.min(
+      100,
+      (
+        0.60 * btr
+      ) +
+      (
+        0.40 * bsp
+      )
+    );
+
+  dependencyHealth =
+    100 -
+    dependencyRisk;
+
+  // Resource Proxy
+  const activeTasksByResource =
+    {};
+
+  activeTasksForDependency.forEach(
+    (task) => {
+      const key =
+        task.assigneeId ||
+        "UNASSIGNED";
+
+      activeTasksByResource[
+        key
+      ] =
+        (
+          activeTasksByResource[
+            key
+          ] || 0
+        ) + 1;
+    }
+  );
+
+  const maxAssignedTasks =
+    Math.max(
+      0,
+      ...Object.values(
+        activeTasksByResource
+      )
+    );
+
+  const capacity = 10;
+
+  const utilisation =
+    (
+      maxAssignedTasks /
+      capacity
+    ) * 100;
+
+  let rcr = 0;
+
+  if (
+    utilisation <= 85
+  ) {
+    rcr = 0;
+  } else if (
+    utilisation <= 100
+  ) {
+    rcr =
+      (
+        utilisation -
+        85
+      ) * 2;
+  } else if (
+    utilisation <= 120
+  ) {
+    rcr =
+      30 +
+      (
+        (
+          utilisation -
+          100
+        ) * 2.5
+      );
+  } else {
+    rcr =
+      Math.min(
+        100,
+        80 +
+        (
+          utilisation -
+          120
+        )
+      );
+  }
+
+  resourceHealth =
+    100 - rcr;
+}
 
   const components = {
   scheduleHealth,
@@ -106,12 +272,17 @@ const hasUnavailableComponent =
     (value) => value === null || value === undefined
   );
 
-if (hasUnavailableComponent) {
+if (
+  process.env.USE_PROXY_METRICS !==
+    "true" &&
+  hasUnavailableComponent
+) {
   return {
     projectId,
     score: null,
     status: "INCOMPLETE",
-    message: "Incomplete / Score unavailable",
+    message:
+      "Incomplete / Score unavailable",
     components,
   };
 }
@@ -122,6 +293,19 @@ return {
   projectId,
   score,
   status: getHealthStatus(score),
+
+  mode:
+    process.env
+      .USE_PROXY_METRICS === "true"
+      ? "PROXY"
+      : "PRODUCTION",
+
+  disclaimer:
+    process.env
+      .USE_PROXY_METRICS === "true"
+      ? "Milestone, Dependency and Resource scores are proxy calculations for Sprint 5 testing."
+      : null,
+
   components,
 };
 }
