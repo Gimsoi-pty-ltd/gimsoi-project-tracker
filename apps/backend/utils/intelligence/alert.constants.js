@@ -1,4 +1,4 @@
-import ROLES from "./roles.js";
+import ROLES from "../../constants/roles.js";
 
 export const ALERT_CATEGORY = Object.freeze({
   HEALTH: "HEALTH",
@@ -47,24 +47,21 @@ export const HEALTH_CLASSIFICATION = Object.freeze({
   CRITICAL: "Critical",
 });
 
-/** Formula version recorded in alert metadata. */
+/** Spec the alert bands follow, recorded in alert metadata. */
 export const FORMULA_VERSION = "GM-AI-001 v2.1";
 
 /**
- * Thresholds.
+ * Thresholds. The scores themselves come from the intelligence services
+ * (health, risk, delay risk) and the confidence service; the alert engine only
+ * compares them with the approved bands.
  *
- * APPROVED (GM-AI-001 v2.1): the health bands, the risk and delay-risk bands
- * and the resource utilisation bands below.
- * PENDING APPROVAL: SCHEDULE_OVERDUE_DAYS_CRITICAL, and the use of the Risk Score
- * bands (RISK_BANDS) on Milestone Risk for milestone alerts.
+ * PENDING APPROVAL: the use of the Risk Score bands (RISK_BANDS) on the milestone
+ * and resource-constraint factors of the risk score.
  */
 export const ALERT_THRESHOLDS = Object.freeze({
   // Health (section 3): 0-59.99 is Critical (CRITICAL), 60-79.99 is Needs Attention (HIGH).
   HEALTH_CRITICAL: 60,
   HEALTH_WARNING: 80,
-
-  // Project past its end date: days overdue >= this is CRITICAL, otherwise HIGH.
-  SCHEDULE_OVERDUE_DAYS_CRITICAL: 7,
 });
 
 // Risk Score bands (section 4): <= 30 Low, <= 70 Medium, <= 89 High, above Critical.
@@ -72,69 +69,6 @@ export const RISK_BANDS = Object.freeze({ LOW_MAX: 30, MEDIUM_MAX: 70, HIGH_MAX:
 
 // Predicted Delay Risk bands (section 5): <= 49 Low, <= 69 Moderate, <= 84 High, above Critical.
 export const DELAY_BANDS = Object.freeze({ LOW_MAX: 49, MODERATE_MAX: 69, HIGH_MAX: 84 });
-
-// Resource utilisation U = effort / capacity x 100 (section 3.4).
-export const RESOURCE_UTILISATION = Object.freeze({
-  OPTIMAL_MAX: 85,
-  FULL_MAX: 100,
-  OVERLOAD_MAX: 120,
-});
-
-// Every weight set must sum to 1 (within WEIGHT_TOLERANCE) before a weighted sum runs.
-export const WEIGHT_TOLERANCE = 1e-9;
-
-// Project Health Score, Formula A (section 3).
-export const HEALTH_WEIGHTS = Object.freeze({
-  SCHEDULE: 0.35,
-  MILESTONE: 0.3,
-  DEPENDENCY: 0.2,
-  RESOURCE: 0.15,
-});
-
-// Schedule Health composites by sprint life-cycle state (section 3.1).
-export const SCHEDULE_HEALTH_WEIGHTS = Object.freeze({
-  // Completed and active tasks both exist.
-  MIXED: Object.freeze({ OTCR: 0.5, SAS: 0.35, SVS: 0.15 }),
-  // No completed tasks yet.
-  ACTIVE_ONLY: Object.freeze({ SAS: 0.7, SVS: 0.3 }),
-  // Every eligible task is done.
-  DONE_ONLY: Object.freeze({ OTCR: 0.75, SVS: 0.25 }),
-});
-
-// Dependency Risk = 0.60 x BTR + 0.40 x BSP (section 3.3).
-export const DEPENDENCY_WEIGHTS = Object.freeze({ BTR: 0.6, BSP: 0.4 });
-
-// Blocker Severity Penalty points per unresolved blocker (section 3.3).
-export const BLOCKER_SEVERITY_POINTS = Object.freeze({
-  CRITICAL: 25,
-  URGENT: 25,
-  HIGH: 15,
-  MEDIUM: 8,
-  LOW: 3,
-});
-
-// A blocker without a severity takes the Medium penalty and is logged as missing_severity.
-export const DEFAULT_BLOCKER_SEVERITY = "MEDIUM";
-
-// A late or forecast-late milestone loses this many points per day (section 3.2).
-export const MILESTONE_LATE_PENALTY_PER_DAY = 5;
-
-// Risk Score weights (section 4). They must sum to 1.
-export const RISK_SCORE_WEIGHTS = Object.freeze({
-  DELAY: 0.3,
-  MILESTONE: 0.25,
-  RESOURCE: 0.2,
-  DEPENDENCY: 0.15,
-  DATA_QUALITY: 0.1,
-});
-
-// Predicted Delay Risk weights (section 5). They must sum to 1.
-export const DELAY_WEIGHTS = Object.freeze({
-  TIMELINE: 0.4,
-  OPEN_CRITICAL: 0.3,
-  MILESTONE: 0.2,
-  RESOURCE: 0.1,
-});
 
 // Confidence ratings from the Confidence Framework service (section 6).
 export const CONFIDENCE_RATING = Object.freeze({

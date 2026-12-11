@@ -1,15 +1,15 @@
-import prisma from "../lib/prisma.js";
-import ROLES from "../constants/roles.js";
-import { ALERT_STATUS, ESCALATION_STATUS } from "../constants/alert.constants.js";
-import { createNotification } from "../controllers/notification.controller.js";
-import { ConflictError, NotFoundError, ValidationError } from "../utils/errors.js";
-import { resolveAssignee, routingNote, targetRoleForAlert } from "../utils/alertRules.util.js";
+import prisma from "../../lib/prisma.js";
+import ROLES from "../../constants/roles.js";
+import { ALERT_STATUS, ESCALATION_STATUS } from "../../utils/intelligence/alert.constants.js";
+import { createNotification } from "../../controllers/notification.controller.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
+import { resolveAssignee, routingNote, targetRoleForAlert } from "../../utils/intelligence/alertRules.util.js";
 import {
   alertVisibilityFor,
   isManager,
   projectScopeFor,
   RESTRICTED_ESCALATION_FIELDS,
-} from "../utils/alertAccess.util.js";
+} from "../../utils/intelligence/alertAccess.util.js";
 
 const ROUTING_USER_FIELDS = { id: true, role: true, isDeleted: true };
 const OLDEST_FIRST = [{ createdAt: "asc" }, { id: "asc" }];

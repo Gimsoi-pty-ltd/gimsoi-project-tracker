@@ -1,26 +1,29 @@
-import prisma from "../lib/prisma.js";
-import ROLES from "../constants/roles.js";
+import prisma from "../../lib/prisma.js";
+import ROLES from "../../constants/roles.js";
 import {
   ALERT_SEVERITY,
   ALERT_SEVERITY_RANK,
   ALERT_STATUS,
-} from "../constants/alert.constants.js";
-import { createNotification } from "../controllers/notification.controller.js";
+} from "../../utils/intelligence/alert.constants.js";
+import { createNotification } from "../../controllers/notification.controller.js";
 import { autoEscalate } from "./escalation.service.js";
-import { calculateProjectConfidence } from "./confidence.service.js";
-import { NotFoundError } from "../utils/errors.js";
+import { calculateProjectConfidence } from "../confidence.service.js";
+import { getProjectHealthScore } from "./healthScore.service.js";
+import { getProjectRiskScore } from "./riskScore.service.js";
+import { getProjectDelayRisk } from "./delayRisk.service.js";
+import { NotFoundError } from "../../utils/errors.js";
 import {
   applyConfidenceGate,
   confidenceMetadata,
   evaluateProjectConditions,
   shouldAutoEscalate,
-} from "../utils/alertRules.util.js";
+} from "../../utils/intelligence/alertRules.util.js";
 import {
   alertVisibilityFor,
   isManager,
   projectScopeFor,
   RESTRICTED_ESCALATION_FIELDS,
-} from "../utils/alertAccess.util.js";
+} from "../../utils/intelligence/alertAccess.util.js";
 
 /**
  * Stores one condition. There is at most one open alert per project and
@@ -112,20 +115,39 @@ const notifyAlert = async (project, alert, confidence) => {
   );
 };
 
-/**
- * Confidence rating for a project (GM-AI-001 section 6), read from the Confidence
- * Framework service. A failed lookup is logged and treated as LOW_HOLD, so it never
- * enables automation.
- */
-const confidenceFor = async (projectId) => {
+/** Runs one score lookup. A failure is logged and treated as N/A (null), never as a score. */
+const lookup = async (name, projectId, fetchScore) => {
   try {
-    const { confidenceScore, rating } = await calculateProjectConfidence(projectId);
-    return confidenceMetadata({ score: confidenceScore, rating });
+    return await fetchScore(projectId);
   } catch (error) {
-    console.error(`[alerts] confidence unavailable for project ${projectId}: ${error.message}`);
-    return confidenceMetadata(null);
+    console.error(`[alerts] ${name} unavailable for project ${projectId}: ${error.message}`);
+    return null;
   }
 };
+
+/**
+ * The scores the alerts are raised from, each from the service that owns it:
+ * health, risk and delay risk from the intelligence services, confidence from the
+ * Confidence Framework (GM-AI-001 section 6). Each is null if its lookup fails.
+ */
+export const fetchProjectScores = async (projectId) => {
+  const [health, risk, delayRisk, confidence] = await Promise.all([
+    lookup("health score", projectId, getProjectHealthScore),
+    lookup("risk score", projectId, getProjectRiskScore),
+    lookup("delay risk", projectId, getProjectDelayRisk),
+    lookup("confidence", projectId, calculateProjectConfidence),
+  ]);
+  return { health, risk, delayRisk, confidence };
+};
+
+/**
+ * Confidence block stored on each alert. Confidence gates automation only. A failed
+ * lookup is treated as LOW_HOLD, so it never enables automation.
+ */
+const confidenceGateFor = (confidence) =>
+  confidenceMetadata(
+    confidence ? { score: confidence.confidenceScore, rating: confidence.rating } : null,
+  );
 
 const needsEscalation = async (alert, change) => {
   if (!shouldAutoEscalate(alert)) return false;
@@ -152,36 +174,34 @@ const resolveClearedAlerts = async (projectId, activeOpenKeys) => {
  *
  * @param {Object} options
  * @param {string} [options.projectId] - evaluate one project; otherwise every project in the user's scope
+ * @param {(projectId: string) => Promise<Object>} [options.scoreProvider] - returns { health, risk, delayRisk, confidence }; defaults to the real services
  * @param {{ id: string, role: string }} options.user - the user triggering the evaluation
  * @returns {Promise<{ created: Array, updated: Array, resolvedCount: number }>}
  */
-export const evaluateAndGenerateAlerts = async ({ projectId, user }) => {
+export const evaluateAndGenerateAlerts = async ({
+  projectId,
+  user,
+  scoreProvider = fetchProjectScores,
+}) => {
   const projects = await prisma.project.findMany({
     where: { AND: [projectScopeFor(user), { id: projectId }] },
-    include: {
-      tasks: {
-        where: { isDeleted: false },
-        include: { assignee: { select: { id: true, fullName: true, isDeleted: true } } },
-      },
-      phases: { where: { isDeleted: false } },
-      members: { include: { user: { select: { id: true, role: true } } } },
-    },
+    include: { members: { include: { user: { select: { id: true, role: true } } } } },
   });
 
   if (projectId && projects.length === 0) throw new NotFoundError("Project not found");
 
-  const now = new Date();
   const result = { created: [], updated: [], resolvedCount: 0 };
 
   for (const project of projects) {
-    // There are no milestone or blocker tables yet, so Health, Milestone, Dependency,
-    // Delay Risk and Risk Score are N/A. Pass { milestones, blockers } here once they exist.
-    const conditions = evaluateProjectConditions(project, now);
+    // Alerts follow the scores the intelligence and confidence services calculate.
+    // A score that is N/A (null) raises no alert.
+    const scores = await scoreProvider(project.id);
+    const conditions = evaluateProjectConditions(project, scores);
 
     // Confidence gates automation only: alerts are still created, but below 75
     // they are not escalated automatically (a manual escalation still works).
-    const confidence = conditions.length > 0 ? await confidenceFor(project.id) : null;
-    const gate = confidence ? applyConfidenceGate(confidence.rating) : null;
+    const confidence = confidenceGateFor(scores.confidence);
+    const gate = applyConfidenceGate(confidence.rating);
 
     for (const condition of conditions) {
       const { alert, change } = await saveAlert(project.id, {

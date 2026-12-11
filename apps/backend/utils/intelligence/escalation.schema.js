@@ -1,6 +1,6 @@
 import { z } from "zod";
-import ROLES from "../constants/roles.js";
-import { ESCALATION_STATUS } from "../constants/alert.constants.js";
+import ROLES from "../../constants/roles.js";
+import { ESCALATION_STATUS } from "./alert.constants.js";
 
 const targetRole = z.enum([ROLES.ADMIN, ROLES.PROJECT_MANAGER]);
 

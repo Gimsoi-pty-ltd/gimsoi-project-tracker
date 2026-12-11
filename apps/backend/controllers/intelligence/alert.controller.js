@@ -1,6 +1,6 @@
-import { asyncHandler } from "../middleware/async-handler.middleware.js";
-import { buildPage, parsePagination } from "../utils/pagination.js";
-import { evaluateAndGenerateAlerts, listAlerts } from "../services/alert.service.js";
+import { asyncHandler } from "../../middleware/async-handler.middleware.js";
+import { buildPage, parsePagination } from "../../utils/pagination.js";
+import { evaluateAndGenerateAlerts, listAlerts } from "../../services/intelligence/alert.service.js";
 
 /**
  * GET /api/alerts

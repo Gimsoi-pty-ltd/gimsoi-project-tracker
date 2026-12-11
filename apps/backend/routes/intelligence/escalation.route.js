@@ -1,11 +1,11 @@
 import express from "express";
-import { verifyToken } from "../middleware/verify-token.middleware.js";
-import authorize from "../middleware/auth.middleware.js";
-import { readLimiter, writeLimiter } from "../middleware/rate-limiter.middleware.js";
-import { requireCSRF } from "../middleware/csrf.middleware.js";
-import { validate } from "../middleware/validate.middleware.js";
-import { getEscalations, createEscalationHandler } from "../controllers/escalation.controller.js";
-import { createEscalationSchema, listEscalationsSchema } from "../schemas/escalation.schema.js";
+import { verifyToken } from "../../middleware/verify-token.middleware.js";
+import authorize from "../../middleware/auth.middleware.js";
+import { readLimiter, writeLimiter } from "../../middleware/rate-limiter.middleware.js";
+import { requireCSRF } from "../../middleware/csrf.middleware.js";
+import { validate } from "../../middleware/validate.middleware.js";
+import { getEscalations, createEscalationHandler } from "../../controllers/intelligence/escalation.controller.js";
+import { createEscalationSchema, listEscalationsSchema } from "../../utils/intelligence/escalation.schema.js";
 
 const router = express.Router();
 

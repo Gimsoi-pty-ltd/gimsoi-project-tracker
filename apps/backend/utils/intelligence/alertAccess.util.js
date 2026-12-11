@@ -1,8 +1,8 @@
 /**
  * Who may see which projects, alerts and escalation details.
  */
-import ROLES from "../constants/roles.js";
-import { ALERT_CATEGORY, CLIENT_VISIBLE_CATEGORIES } from "../constants/alert.constants.js";
+import ROLES from "../../constants/roles.js";
+import { ALERT_CATEGORY, CLIENT_VISIBLE_CATEGORIES } from "./alert.constants.js";
 
 export const isManager = (role) =>
   role === ROLES.ADMIN || role === ROLES.PROJECT_MANAGER;

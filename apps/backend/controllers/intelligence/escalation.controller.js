@@ -1,6 +1,6 @@
-import { asyncHandler } from "../middleware/async-handler.middleware.js";
-import { buildPage, parsePagination } from "../utils/pagination.js";
-import { createEscalation, listEscalations } from "../services/escalation.service.js";
+import { asyncHandler } from "../../middleware/async-handler.middleware.js";
+import { buildPage, parsePagination } from "../../utils/pagination.js";
+import { createEscalation, listEscalations } from "../../services/intelligence/escalation.service.js";
 
 /**
  * GET /api/escalations

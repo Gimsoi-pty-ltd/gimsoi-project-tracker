@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALERT_CATEGORY, ALERT_SEVERITY, ALERT_STATUS } from "../constants/alert.constants.js";
+import { ALERT_CATEGORY, ALERT_SEVERITY, ALERT_STATUS } from "./alert.constants.js";
 
 export const listAlertsSchema = z.object({
     projectId: z.string().uuid('projectId must be a valid UUID').optional(),
