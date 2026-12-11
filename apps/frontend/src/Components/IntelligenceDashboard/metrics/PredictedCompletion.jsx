@@ -1,15 +1,14 @@
-cat > src/components/PredictedCompletionCard.jsx <<'EOF'
-import './PredictedCompletionCard.css'
+import "./PredictedCompletionCard.css";
 
 export default function PredictedCompletionCard({
-  estimatedDate = '',
-  status = 'On Track',
-  baselineLabel = 'Baseline',
-  baselineValue = '',
-  aheadText = '',
+  estimatedDate = "",
+  status = "On Track",
+  baselineLabel = "Baseline",
+  baselineValue = "",
+  aheadText = "",
   progress = 0,
-  nextLabel = 'NEXT UP',
-  nextValue = '',
+  nextLabel = "NEXT UP",
+  nextValue = ""
 }) {
   return (
     <div className="predicted-card">
@@ -25,7 +24,9 @@ export default function PredictedCompletionCard({
         </div>
 
         <div className="predicted-baseline-row">
-          <span>{baselineLabel}: {baselineValue}</span>
+          <span>
+            {baselineLabel}: {baselineValue}
+          </span>
           {aheadText && <span className="ahead-text">{aheadText}</span>}
         </div>
 
@@ -47,6 +48,5 @@ export default function PredictedCompletionCard({
         </div>
       </div>
     </div>
-  )
+  );
 }
-EOF
