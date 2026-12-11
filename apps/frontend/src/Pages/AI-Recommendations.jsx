@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import DropDown from "../Components/DropDown";
 import RecommendationCard from "../Components/RecommendationCard";
+import AIConfidenceButton from "../Components/AIConfidenceButton";
+
+
 import { resourceAPI } from "../api/api";
 import { useProjectStore } from "../store/projectStore";
 
@@ -20,6 +23,7 @@ export default function Recommendations() {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
 
   // Search, filter and sort states
   const [searchTerm, setSearchTerm] = useState("");
@@ -220,6 +224,8 @@ export default function Recommendations() {
           workload and capacity indicators.
         </p>
       </div>
+
+      <AIConfidenceButton />
 
       {/* Search and filters */}
       <div className="mb-8 rounded-xl border bg-white p-5 shadow-sm">
