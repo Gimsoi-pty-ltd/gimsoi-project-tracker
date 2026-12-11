@@ -5,7 +5,6 @@ import logo from "../../assets/Gimsoi-AI.png";
 import { useAuthStore } from "../../store/authStore";
 import { hasPermission } from "../../utils/accessControl";
 
-
 const getInitials = (name) => {
   if (!name) return "?";
   return name
@@ -16,8 +15,11 @@ const getInitials = (name) => {
     .toUpperCase();
 };
 
-export default function TopBar({ onMenuClick, onNotificationClick, unreadCount = 0 }) {
-
+export default function TopBar({
+  onMenuClick,
+  onNotificationClick,
+  unreadCount = 0
+}) {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
   const initials = getInitials(user?.fullName || user?.name);
@@ -42,14 +44,16 @@ export default function TopBar({ onMenuClick, onNotificationClick, unreadCount =
     { label: "Reports", href: "/reports", permission: "VIEW_REPORTS" },
     { label: "Documents", href: "/documents", permission: "VIEW_PROGRESS" },
     { label: "Phases", href: "/phases", permission: "VIEW_PHASES" },
-    { label: "Calendar", href: "/calendar", permission: "VIEW_TASKS" },
-  ].filter((item) => !item.permission || hasPermission(user?.role, item.permission));
+    { label: "Calendar", href: "/calendar", permission: "VIEW_TASKS" }
+  ].filter(
+    (item) => !item.permission || hasPermission(user?.role, item.permission)
+  );
 
   const buttonItems = [
-  { label: "Help", button: <HelpCircle size={24} />, href: "/help" },
-  { label: "Search", button: <Search size={24} />, href: "/search" },
-  { label: "Settings", button: <Settings size={24} />, href: "/settings" },
-];
+    { label: "Help", button: <HelpCircle size={24} />, href: "/help" },
+    { label: "Search", button: <Search size={24} />, href: "/search" },
+    { label: "Settings", button: <Settings size={24} />, href: "/settings" }
+  ];
 
   return (
     <div className="bg-[#002D62] px-[20px] sm:px-[32px] py-[18px] shadow-[0_4px_20px_rgba(37,99,235,0.2)] sticky top-0 z-30 border-b border-blue-500/30">

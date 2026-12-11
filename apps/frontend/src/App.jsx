@@ -3,10 +3,12 @@ import {
   HashRouter as Router,
   Routes,
   Route,
-  Navigate
+  Navigate,
+  useLocation
 } from "react-router-dom";
 import Recommendations from "./Pages/AI-Recommendations.jsx";
 import ProjectHealthToast from "./Dashboard/ProjectHealthToast";
+import RecommendationsToaster from "./Dashboard/RecommendationsToaster.jsx";
 
 // ─── AUTH PAGES ─────────────────────────────
 const LoginPage = lazy(() => import("./Pages/LogInOut-flow/LoginPage"));
@@ -25,9 +27,7 @@ const ProjectIntelligence = lazy(
 );
 
 // ─── DASHBOARD LAYOUT ─────────────────────────────
-const Dashboard = lazy(
-  () => import("./Pages/LogInOut-flow/Dashboard")
-);
+const Dashboard = lazy(() => import("./Pages/LogInOut-flow/Dashboard"));
 import DashboardLayout from "./Layouts/DashboardLayout";
 
 // Tasks
@@ -134,6 +134,58 @@ const RedirectAuthenticatedUser = ({ children }) => {
   return children;
 };
 
+// ─── GLOBAL PROJECT INTELLIGENCE TOASTER ─────────────
+
+function ProjectIntelligenceToast() {
+  const location = useLocation();
+
+  const [showToast, setShowToast] = React.useState(false);
+
+  const isProjectIntelligencePage =
+    location.pathname === "/project-intelligence";
+
+  useEffect(() => {
+    if (isProjectIntelligencePage) {
+      setShowToast(false);
+      return;
+    }
+
+    // Wait 5 seconds before showing
+    const showTimer = setTimeout(() => {
+      setShowToast(true);
+    }, 5000);
+
+    return () => clearTimeout(showTimer);
+  }, [isProjectIntelligencePage]);
+
+  useEffect(() => {
+    if (!showToast) return;
+
+    // Disappear 9 seconds after appearing
+    const hideTimer = setTimeout(() => {
+      setShowToast(false);
+    }, 9000);
+
+    return () => clearTimeout(hideTimer);
+  }, [showToast]);
+
+  if (isProjectIntelligencePage || !showToast) {
+    return null;
+  }
+
+  return (
+    <ProjectIntelligenceToaster
+      type="warning"
+      title="Project Intelligence Alert"
+      message="A potential project delivery risk has been detected."
+      onView={() => {
+        window.location.hash = "/project-intelligence";
+      }}
+      onDismiss={() => setShowToast(false)}
+    />
+  );
+}
+
 // ─── Main App Component ─────────────────────────────
 function App() {
   const { isCheckingAuth, isAuthenticated, checkAuth, refreshAuthUser } =
@@ -235,18 +287,16 @@ function App() {
             }
           />
           {/* Project Intelligence */}
-        <Route
+          <Route
             path="/project-intelligence"
             element={
-            <ProtectedRoute permission="VIEW_ANALYTICS">
-            <DashboardLayout>
-            <ProjectIntelligence />
-            </DashboardLayout>
-            </ProtectedRoute>
-             }
-           />
-
-          
+              <ProtectedRoute permission="VIEW_ANALYTICS">
+                <DashboardLayout>
+                  <ProjectIntelligence />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
 
           {/* Tasks Group */}
           <Route
@@ -544,7 +594,13 @@ function App() {
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </Suspense>
-      {isAuthenticated && <ProjectHealthToast />}
+
+      {isAuthenticated && (
+        <>
+          <ProjectHealthToast />
+          <RecommendationsToaster />
+        </>
+      )}
     </Router>
   );
 }

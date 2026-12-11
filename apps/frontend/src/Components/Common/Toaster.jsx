@@ -6,7 +6,8 @@ export default function Toaster({
   title = "Project Health",
   message,
   onView,
-  onDismiss
+  onDismiss,
+  buttonLabel = "View Project Health"
 }) {
   const config = {
     info: {
@@ -55,7 +56,7 @@ export default function Toaster({
               onClick={onView}
               className="mt-3 text-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-4"
             >
-              View Project Health
+              {buttonLabel}
             </button>
           )}
         </div>

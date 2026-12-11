@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import DashboardSidebar from "../../Components/IntelligenceDashboard/sidebar/DashboardSidebar";
 import DashboardHeader from "../../Components/IntelligenceDashboard/header/DashboardHeader";
@@ -11,23 +11,33 @@ import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metr
 import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/ActiveAlerts/ActiveAlerts";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
+// import ProjectIntelligenceToaster from "../../Dashboard/projectIntelligenceToaster";
 
 const ProjectIntelligence = () => {
+  const [isMenuOpen, setIsMenuOpen] = useState(true);
+
+  const toggleSidebar = () => {
+    setIsMenuOpen((prev) => !prev);
+  };
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex ">
+      <div className=" shrink-0">
+        {/* LEFT INTELLIGENCE MENU */}
+        <DashboardSidebar isMenuOpen={isMenuOpen} onToggle={toggleSidebar} />
+      </div>
+
       <main
         id="overview"
-        className="h-screen w-full flex-1 max-w-[1920px] space-y-8 p-4 sm:p-6 lg:p-8"
+        className={`min-w-0 min-h-screen flex-1 space-y-8 p-4 sm:p-6 lg:p-8 transition-all duration-300 ${
+          isMenuOpen ? "ml-64" : "ml-20"
+        }`}
       >
         <DashboardHeader />
 
         <DashboardFilters />
 
         {/* LEFT SIDEBAR + RIGHT DASHBOARD */}
-        <div className="flex items-start gap-6">
-          {/* LEFT INTELLIGENCE MENU */}
-          <DashboardSidebar />
-
+        <div className="flex items-start gap-6 w-auto">
           {/* RIGHT DASHBOARD CONTENT */}
           <div className="min-w-0 flex-1 space-y-8">
             {/* ROW 1: PROJECT INTELLIGENCE */}

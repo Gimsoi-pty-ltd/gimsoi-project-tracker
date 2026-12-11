@@ -9,11 +9,14 @@ import {
   CalendarDays,
   BriefcaseBusiness,
   Settings,
-  Sparkles
+  Sparkles,
+  ArrowLeft,
+  Menu,
+  X
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 
-const DashboardSidebar = () => {
+const DashboardSidebar = ({ isMenuOpen, onToggle }) => {
   const navigate = useNavigate();
   const navigationItems = [
     { label: "Overview", icon: LayoutDashboard, id: "overview" },
@@ -44,6 +47,12 @@ const DashboardSidebar = () => {
       icon: Sparkles,
       path: "/recommendations",
       id: "ai-recommendations"
+    },
+    {
+      label: "Project Tracker",
+      icon: ArrowLeft,
+      path: "/dashboard",
+      id: "project-tracker"
     }
   ];
 
@@ -92,54 +101,85 @@ const DashboardSidebar = () => {
   }, []);
 
   return (
-    <aside className="sticky top-6 hidden w-64 shrink-0 self-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:block">
-      <h2 className="mb-1 text-base font-semibold text-[#002D62]">
-        Intelligence Menu
-      </h2>
+    <>
+      {/* Hamburger button */}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={isMenuOpen ? "Close sidebar" : "Open sidebar"}
+        aria-expanded={isMenuOpen}
+        className="fixed left-4 top-4 z-[60] rounded-lg bg-[#002D62] p-2.5 text-white shadow-lg"
+      >
+        {isMenuOpen ? <ArrowLeft size={24} /> : <Menu size={24} />}
+      </button>
 
-      <p className="mb-5 text-xs text-gray-500">Navigate project insights</p>
+      <aside
+        className={`fixed left-0 top-0 z-40 flex h-screen flex-col border border-gray-200 bg-white p-4 pt-16 shadow-sm transition-all duration-300 ${
+          isMenuOpen ? "w-64" : "w-20"
+        }`}
+      >
+        {isMenuOpen && (
+          <>
+            <h2 className="mb-1 text-base font-semibold text-[#002D62]">
+              Intelligence Menu
+            </h2>
 
-      <nav className="space-y-1">
-        {navigationItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
+            <p className="mb-5 text-xs text-gray-500">
+              Navigate project insights
+            </p>
+          </>
+        )}
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleNavigation(item)}
-              aria-current={isActive ? "location" : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-all duration-200 ${
+        <nav className="space-y-1">
+          {navigationItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigation(item)}
+                title={!isMenuOpen ? item.label : undefined}
+                aria-label={item.label}
+                aria-current={isActive ? "location" : undefined}
+                className={`flex w-full items-center ${
+                  isMenuOpen ? "gap-3 px-3" : "justify-center px-2"
+                } rounded-lg py-2.5 text-left text-sm transition-all duration-200 ${
+                  isActive
+                    ? "bg-[#002D62] font-semibold text-white shadow-sm"
+                    : "text-gray-600 hover:bg-blue-50 hover:text-[#002D62]"
+                }`}
+              >
+                <Icon size={20} />
+
+                {isMenuOpen && <span>{item.label}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Settings */}
+        <div className="mt-auto border-t border-slate-200 pt-4">
+          <NavLink
+            to="/settings"
+            title={!isMenuOpen ? "Settings" : undefined}
+            className={({ isActive }) =>
+              `flex items-center ${
+                isMenuOpen ? "gap-3 px-3" : "justify-center px-2"
+              } rounded-lg py-3 text-sm font-medium ${
                 isActive
-                  ? "bg-[#002D62] font-semibold text-white shadow-sm"
-                  : "text-gray-600 hover:bg-blue-50 hover:text-[#002D62]"
-              }`}
-            >
-              <Icon size={18} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Settings */}
-      <div className="mt-5 border-t border-slate-200 pt-4">
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ${
-              isActive
-                ? "bg-blue-50 text-blue-700"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`
-          }
-        >
-          <Settings size={19} />
-          Settings
-        </NavLink>
-      </div>
-    </aside>
+                  ? "bg-blue-50 text-blue-700"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`
+            }
+          >
+            <Settings size={20} />
+            {isMenuOpen && <span>Settings</span>}
+          </NavLink>
+        </div>
+      </aside>
+    </>
   );
 };
 
