@@ -28,6 +28,7 @@ import intelligenceRoutes from "./routes/intelligence/intelligence.route.js";
 import recommendationRoutes from "./routes/intelligence/recommendation.route.js";
 import confidenceRoutes from "./routes/intelligence/confidence.route.js";
 import dataQualityRoutes from "./routes/dataQuality.route.js";
+
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
@@ -58,7 +59,6 @@ app.set("trust proxy", 1);
 
 // CORS Configuration
 if (process.env.NODE_ENV !== "production") {
-  // Enable CORS only in development; Catalyst adds its own CORS headers in production.
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -76,7 +76,6 @@ if (process.env.NODE_ENV !== "production") {
   );
 }
 // Middleware
-// CSRF middleware moved after auth routes (see below)
 app.use(express.json());
 app.use(
   express.urlencoded({ extended: true, limit: "100kb", parameterLimit: 1000 }),
@@ -92,7 +91,7 @@ app.use(
   }),
 );
 
-// Health endpoint — registered before CSRF so probes require no session token
+// Health endpoint
 app.use("/api/health", healthLimiter, healthRoute);
 
 // Swagger UI
@@ -103,8 +102,6 @@ if (isNonProd) {
   app.get("/api/docs.json", (req, res) => res.json(swaggerSpec));
 }
 
-// Global CSRF protection skipped here; applied at route level for session-aware validation
-
 // Routes
 app.get("/api/status", (req, res) => res.json({ status: "ok" }));
 app.use("/api/auth", authRoutes);
@@ -112,14 +109,10 @@ app.use("/api/users", userRoutes);
 app.use("/api/tasks", tasksRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/projects", projectRoutes);
-app.use("/api", confidenceRoutes);
-app.use("/api",recommendationRoutes);
 app.use("/api/sprints", sprintRoutes);
 app.use("/api/phases", phaseRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/search", searchRoutes);
-app.use("/api", intelligenceRoutes);
-app.use("/api", dataQualityRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/labels", labelRoutes);
@@ -129,7 +122,12 @@ app.use("/api/employees", employeeRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/alerts", alertRoutes);
 app.use("/api/escalations", escalationRoutes);
-app.use("/api/intelligence", intelligenceRoutes); 
+app.use("/api/intelligence", intelligenceRoutes);
+
+// Intelligence Layer Routes
+app.use("/api", confidenceRoutes);
+app.use("/api", recommendationRoutes);
+app.use("/api", dataQualityRoutes);
 
 app.use(csrfProtection);
 
@@ -141,17 +139,13 @@ app.use((err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || "Internal Server Error";
 
-  // Semantic Mapping: Zod Validation Errors
   if (err instanceof ZodError || err.name === "ZodError") {
     statusCode = 400;
-    message =
-      err.issues?.[0]?.message || err.errors?.[0]?.message || err.message;
+    message = err.issues?.[0]?.message || err.errors?.[0]?.message || err.message;
   }
-  // Semantic Mapping: Prisma Database Errors
   else if (
     err.name === "PrismaClientKnownRequestError" ||
-    (err.constructor &&
-      err.constructor.name === "PrismaClientKnownRequestError")
+    (err.constructor && err.constructor.name === "PrismaClientKnownRequestError")
   ) {
     if (err.code === "P2002") {
       statusCode = 409;
