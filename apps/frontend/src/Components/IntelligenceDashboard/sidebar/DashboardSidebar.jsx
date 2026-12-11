@@ -5,7 +5,7 @@ import {
   Activity,
   ShieldAlert,
   CalendarClock,
-  ChartColumnIncreasing,
+  Users,
   CalendarDays,
   BriefcaseBusiness,
   Settings,
@@ -25,9 +25,9 @@ const DashboardSidebar = () => {
       id: "predicted-completion"
     },
     {
-      label: "Delivery Performance",
-      icon: ChartColumnIncreasing,
-      id: "delivery-performance"
+      label: "Resource Constraint Forecast",
+      icon: Users,
+      id: "resource-constraint-forecast"
     },
    {
   label: "Active Alerts",
