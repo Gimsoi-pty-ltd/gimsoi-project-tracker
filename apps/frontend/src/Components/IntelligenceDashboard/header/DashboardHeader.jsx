@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, CheckCheck, LogOut, Settings, User, ArrowLeft } from "lucide-react";
+import {
+  Bell,
+  CheckCheck,
+  LogOut,
+  Settings,
+  User,
+  ArrowLeft
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
 const EMPTY_NOTIFICATIONS = [];
@@ -39,7 +46,7 @@ const normalizeUser = (raw) => {
   return {
     name: fullName,
     role: source.role || source.title || source.position || "Member",
-    initials: source.initials || getInitials(fullName),
+    initials: source.initials || getInitials(fullName)
   };
 };
 
@@ -53,7 +60,7 @@ const resolveStoredUser = () => {
     "employee",
     "profile",
     "gimsoi_user",
-    "gimsoiUser",
+    "gimsoiUser"
   ];
 
   for (const storage of [window.localStorage, window.sessionStorage]) {
@@ -103,7 +110,7 @@ const DashboardHeader = ({
   onProfileClick,
   onSettingsClick,
   onSignOut,
-  onNavigate,
+  onNavigate
 }) => {
   const [timestamp, setTimestamp] = useState(
     () => lastUpdated || formatLastUpdated(new Date())
@@ -196,7 +203,7 @@ const DashboardHeader = ({
 
     window.dispatchEvent(
       new CustomEvent("gimsoi-navigate", {
-        detail: { path: normalizedPath, action: actionType },
+        detail: { path: normalizedPath, action: actionType }
       })
     );
 
@@ -228,14 +235,6 @@ const DashboardHeader = ({
 
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
-       <Link
-    to="/dashboard"
-    className="inline-flex w-fit items-center gap-2 rounded-lg border border-[#002D62]/20 bg-white px-4 py-2 text-sm font-medium text-[#002D62] shadow-sm transition hover:bg-blue-50"
->
-    <ArrowLeft size={16} />
-    Back to Project Tracker
-</Link>
       <div>
         <h1 className="text-xl font-bold tracking-tight text-[#002D62] sm:text-2xl">
           {title}
@@ -298,7 +297,10 @@ const DashboardHeader = ({
                             )
                           );
                           if (item.link || item.path) {
-                            emitNavigation(item.link || item.path, "notification");
+                            emitNavigation(
+                              item.link || item.path,
+                              "notification"
+                            );
                           }
                         }}
                         className={`flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-slate-50 ${
