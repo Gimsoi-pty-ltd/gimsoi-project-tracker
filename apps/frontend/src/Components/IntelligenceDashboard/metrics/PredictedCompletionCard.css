@@ -86,4 +86,17 @@
   margin: 4px 0 0;
   font-size: 14px;
   font-weight: 500;
+}.predicted-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.info-icon {
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.9;
+}
+.info-icon:hover {
+  opacity: 1;
 }

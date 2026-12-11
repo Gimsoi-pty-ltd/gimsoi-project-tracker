@@ -8,7 +8,7 @@ import ProjectHealthCard from "../../Components/IntelligenceDashboard/metrics/Pr
 import RiskScoreCard from "../../Components/IntelligenceDashboard/metrics/RiskScoreCard";
 import PredictedCompletionCard from "../../Components/IntelligenceDashboard/metrics/PredictedCompletionCard";
 
-import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/DeliveryPerformance";
+import ResourceConstraintForecast from "../../Components/IntelligenceDashboard/charts/ResourceConstraintForecast";
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/ActiveAlerts/ActiveAlerts";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
 // import ProjectIntelligenceToaster from "../../Dashboard/projectIntelligenceToaster";
@@ -77,9 +77,9 @@ const ProjectIntelligence = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <div id="delivery-performance" className="min-w-0">
-                  <DeliveryPerformance />
-                </div>
+                <div id="resource-constraint-forecast" className="min-w-0">
+                  <ResourceConstraintForecast />
+                </div> 
 
                 <div id="upcoming-milestones" className="min-w-0">
                   <UpcomingMilestones />
