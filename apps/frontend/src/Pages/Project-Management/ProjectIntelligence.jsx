@@ -12,7 +12,78 @@ import DeliveryPerformance from "../../Components/IntelligenceDashboard/charts/D
 import UpcomingMilestones from "../../Components/IntelligenceDashboard/milestones/UpcomingMilestones";
 import ProjectPortfolio from "../../Components/IntelligenceDashboard/portfolio/ProjectPortfolio";
 
-const ProjectIntelligence = () => {
+ const ProjectIntelligence = ({
+  portfolios = [],
+  summaryPills = [],
+  ctaLabel,
+  ctaPath,
+   }) => {
+  const columns = [
+    {
+      key: "name",
+      label: "Project",
+      render: (row) => (
+        <div className="flex items-center gap-3">
+          {row.code && (
+            <span className="text-xs font-medium text-gray-400">
+              {row.code}
+            </span>
+          )}
+          <span className="font-semibold text-gray-800">{row.name}</span>
+        </div>
+      ),
+    },
+    {
+      key: "owner",
+      label: "Project Owner",
+      cellClass: "text-xs text-gray-600",
+    },
+    {
+      key: "completion",
+      label: "Completion",
+      render: (row) => {
+        const pct = Math.max(0, Math.min(100, Number(row.completion ?? 0)));
+        return (
+          <div className="flex items-center gap-3">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-gray-100">
+              <div
+                className="h-full rounded-full bg-blue-600"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <span className="text-xs font-semibold text-gray-700">{pct}%</span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "riskLevel",
+      label: "Risk",
+      render: (row) => {
+        const riskDisplay =
+          row.riskScore !== undefined && row.riskLevel
+            ? `${row.riskScore} · ${row.riskLevel}`
+            : row.riskLevel || "";
+        return <span className="text-xs font-medium">{riskDisplay}</span>;
+      },
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (row) =>
+        row.status ? (
+          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+            {row.status}
+          </span>
+        ) : null,
+    },
+    {
+      key: "forecastFinish",
+      label: "Forecast Finish",
+      headerClass: "text-right",
+      cellClass: "text-right text-xs text-gray-500",
+    },
+  ];
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex ">
       <main
@@ -79,6 +150,7 @@ const ProjectIntelligence = () => {
 
             {/* ROW 3: PROJECT PORTFOLIO */}
             <section id="project-portfolio" className="space-y-4">
+              
               <div>
                 <h2 className="text-lg font-semibold text-[#002D62]">
                   Project Portfolio
@@ -87,8 +159,13 @@ const ProjectIntelligence = () => {
                   Get an overview of projects across your organisation.
                 </p>
               </div>
-
-              <ProjectPortfolio />
+              <ProjectPortfolio
+                portfolios={portfolios}
+                columns={columns}
+                summaryPills={summaryPills}
+                ctaLabel={ctaLabel}
+                ctaPath={ctaPath}
+              />
             </section>
           </div>
         </div>
