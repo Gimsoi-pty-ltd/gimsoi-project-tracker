@@ -1,4 +1,4 @@
-﻿---
+---
 name: CI Pipeline
 
 "on":
@@ -205,4 +205,3 @@ jobs:
           catalyst deploy --only client \
             --project ${{ secrets.CATALYST_PROJECT_ID_PROD }} \
             --token ${{ secrets.CATALYST_TOKEN }}
-            
