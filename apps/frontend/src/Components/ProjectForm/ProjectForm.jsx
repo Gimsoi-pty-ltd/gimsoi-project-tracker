@@ -185,7 +185,7 @@ export default function ProjectForm({
     const payload = {
       name: formData.name.trim(),
       clientId: formData.clientId,
-      version: project.version,
+      ...(project && { version: project.version }),
       startDate: formData.startDate || null,
       endDate: formData.endDate || null,
       description: formData.description.trim(),
