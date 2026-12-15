@@ -8,6 +8,8 @@ import {
   getSummary,
 } from "../../controllers/intelligence/intelligence.controller.js";
 
+import { getConfidence } from "../../controllers/intelligence/confidence.controller.js";
+
 const router = express.Router();
 
 /**
@@ -48,6 +50,14 @@ router.get(
 router.get(
   "/projects/:id/intelligence-summary",
   getSummary
+);
+
+/**
+ * Confidence
+ */
+router.get(
+  "/projects/:id/confidence",
+  getConfidence
 );
 
 export default router;
