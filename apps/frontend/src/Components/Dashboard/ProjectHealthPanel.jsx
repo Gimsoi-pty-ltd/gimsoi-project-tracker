@@ -8,10 +8,6 @@ import HealthMetrics from "./HealthMetrics";
 export default function ProjectHealthPanel() {
   const { user } = useAuthStore();
 
-  console.log("Logged-in user:", user);
-
-  console.log("User role:", user?.role);
-
   const userRole = user?.role?.toLowerCase().replace(/_/g, " ");
 
   const isProjectManager = userRole === "project manager" || userRole === "pm";
@@ -25,9 +21,6 @@ export default function ProjectHealthPanel() {
   const fetchProjects = useProjectStore((state) => state.fetchProjects);
 
   const setCurrentProject = useProjectStore((state) => state.setCurrentProject);
-
-  console.log("Current project:", currentProject);
-  console.log("Current project ID:", currentProject?.id);
 
   const [healthData, setHealthData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -75,13 +68,8 @@ export default function ProjectHealthPanel() {
       // Save the selected project in Zustand
       setCurrentProject(project);
 
-      console.log("Selected project:", project);
-      console.log("Selected project ID:", project.id);
-
       // Fetch project progress
       const progress = await getProjectProgress(project.id);
-
-      console.log("Received project health data:", progress);
 
       setHealthData(progress);
     } catch (err) {
