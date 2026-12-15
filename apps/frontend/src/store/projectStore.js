@@ -618,9 +618,6 @@ export const useProjectStore = create((set, get) => ({
       }));
       return project;
     } catch (error) {
-      console.error("CREATE PROJECT ERROR:", error.response?.data);
-      console.error("SUBMITTED PROJECT DATA:", projectData);
-
       set({
         error: error.response?.data?.message || "Error creating project",
         isLoading: false
