@@ -1,4 +1,4 @@
-﻿---
+---
 name: CI Pipeline
 
 "on":
@@ -168,13 +168,16 @@ jobs:
           path: artifacts/frontend
 
   # ------------------------------------------------------------------
-  # JOB 6: DEPLOY TO ZOHO CATALYST
+  # JOB 6: DEPLOY TO ZOHO CATALYST  (PAUSED)
+  # Re-enable by replacing `if: false` with the original condition below.
   # ------------------------------------------------------------------
   deploy-to-catalyst:
     name: Deploy to Production
     runs-on: ubuntu-latest
     needs: [backend, frontend]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: false
+    # Original condition (restore to re-enable):
+    # if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
