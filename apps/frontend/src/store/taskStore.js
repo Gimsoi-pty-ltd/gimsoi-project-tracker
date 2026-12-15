@@ -1,14 +1,14 @@
 import { create } from "zustand";
 import { resourceAPI } from "../api/api";
-import { useProjectStore, fetchAllProjectTasks } from "./projectStore"
+// import { useProjectStore, fetchAllProjectTasks } from "./projectStore";
 
 export const useTaskStore = create((set, get) => ({
-    tasks: [],
-    currentTask: null,
-    isLoading: false,
-    error: null,
-    lastFetched: 0,
-    lastRateLimit: 0, 
+  tasks: [],
+  currentTask: null,
+  isLoading: false,
+  error: null,
+  lastFetched: 0,
+  lastRateLimit: 0,
 
    
     getTasks: async (filters = {}, retryCount = 0, forceRefresh = false) => {
@@ -86,81 +86,107 @@ export const useTaskStore = create((set, get) => ({
     }
 },
 
+  getTaskById: async (id) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await resourceAPI.get(`/tasks/${id}`);
+      set({
+        currentTask: response.data?.data ?? response.data,
+        isLoading: false
+      });
+      return response.data;
+    } catch (error) {
+      set({
+        error: error.response?.data?.message || "Error fetching task",
+        isLoading: false
+      });
+      throw error;
+    }
+  },
 
-    getTaskById: async (id) => {
-        set({ isLoading: true, error: null });
-        try {
-            const response = await resourceAPI.get(`/tasks/${id}`);
-            set({ currentTask: response.data?.data ?? response.data, isLoading: false });
-            return response.data;
-        } catch (error) {
-            set({ error: error.response?.data?.message || "Error fetching task", isLoading: false });
-            throw error;
-        }
-    },
+  createTask: async (taskData) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await resourceAPI.post("/tasks", taskData);
+      const newTask = response.data?.data ?? response.data;
 
- 
+      set((state) => ({
+        tasks: [...state.tasks, newTask],
+        isLoading: false,
+        lastFetched: 0
+      }));
 
-    createTask: async (taskData) => {
-        set({ isLoading: true, error: null });
-        try {
-            const response = await resourceAPI.post("/tasks", taskData);
-            set((state) => ({
-                tasks: [...state.tasks, response.data?.data ?? response.data],
-                isLoading: false,
-            }));
-            return response.data;
-        } catch (error) {
-            set({ error: error.response?.data?.message || "Error creating task", isLoading: false });
-            throw error;
-        }
-    },
+      return response.data;
+    } catch (error) {
+      set({
+        error: error.response?.data?.message || "Error creating task",
+        isLoading: false,
+        lastFetched: 0
+      });
+      throw error;
+    }
+  },
 
-    updateTask: async (id, taskData) => {
-        set({ isLoading: true, error: null });
-        try {
-            const response = await resourceAPI.patch(`/tasks/${id}`, taskData);
-            const updated = response.data?.data ?? response.data;
-            set((state) => ({
-                tasks: state.tasks.map((task) => (task.id === id ? updated : task)),
-                currentTask: updated,
-                isLoading: false,
-            }));
-            return response.data;
-        } catch (error) {
-            set({ error: error.response?.data?.message || "Error updating task", isLoading: false });
-            throw error;
-        }
-    },
+  updateTask: async (id, taskData) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await resourceAPI.patch(`/tasks/${id}`, taskData);
+      const updated = response.data?.data ?? response.data;
+      set((state) => ({
+        tasks: state.tasks.map((task) => (task.id === id ? updated : task)),
+        currentTask: updated,
+        isLoading: false,
+        lastFetched: 0
+      }));
+      return response.data;
+    } catch (error) {
+      set({
+        error: error.response?.data?.message || "Error updating task",
+        isLoading: false,
+        lastFetched: 0
+      });
+      throw error;
+    }
+  },
 
-    deleteTask: async (id) => {
-        set({ isLoading: true, error: null });
-        try {
-            const response = await resourceAPI.delete(`/tasks/${id}`);
-            set((state) => ({
-                tasks: state.tasks.filter((task) => task.id !== id),
-                currentTask: null,
-                isLoading: false,
-            }));
-            return response.data;
-        } catch (error) {
-            set({ error: error.response?.data?.message || "Error deleting task", isLoading: false });
-            throw error;
-        }
-    },
+  deleteTask: async (id) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await resourceAPI.delete(`/tasks/${id}`);
+      set((state) => ({
+        tasks: state.tasks.filter((task) => task.id !== id),
+        currentTask: null,
+        isLoading: false,
+        lastFetched: 0
+      }));
+      return response.data;
+    } catch (error) {
+      set({
+        error: error.response?.data?.message || "Error deleting task",
+        isLoading: false,
+        lastFetched: 0
+      });
+      throw error;
+    }
+  },
 
-    getTaskSummary: async (projectId) => {
-        set({ isLoading: true, error: null });
-        try {
-            const response = await resourceAPI.get(`/tasks/projects/${projectId}/summary`);
-            set({ isLoading: false });
-            return response.data;
-        } catch (error) {
-            set({ error: error.response?.data?.message || "Error fetching task summary", isLoading: false });
-            throw error;
-        }
-    },
+  getTaskSummary: async (projectId) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await resourceAPI.get(
+        `/tasks/projects/${projectId}/summary`
+      );
+      set({ isLoading: false });
+      return response.data;
+    } catch (error) {
+      set({
+        error: error.response?.data?.message || "Error fetching task summary",
+        isLoading: false
+      });
+      throw error;
+    }
+  },
 
-    clearCurrentTask: () => set({ currentTask: null }),
-    clearError: () => set({ error: null }),
+  clearCurrentTask: () => set({ currentTask: null }),
+  clearError: () => set({ error: null })
 }));
