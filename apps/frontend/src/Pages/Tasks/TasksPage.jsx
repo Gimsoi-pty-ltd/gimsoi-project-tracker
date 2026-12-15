@@ -102,14 +102,25 @@ function TasksPageContent() {
 
   return (
     <div className="bg-gray-50 min-h-screen p-4 md:p-8">
-      {error && (
+     {error && (
   <div className="mb-6">
     <ErrorAlert
       message={error}
       type="error"
       onDismiss={clearError}
       actions={[
-        { label: "Retry", onClick: () => getTasks() }
+        {
+          label: "Retry",
+          onClick: async () => {
+            clearError();
+
+            try {
+              await getTasks({}, 0, true);
+            } catch (error) {
+              console.error("Task retry failed:", error);
+            }
+          },
+        },
       ]}
     />
   </div>
