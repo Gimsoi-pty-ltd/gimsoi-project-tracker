@@ -1,21 +1,42 @@
 export function calculateMilestoneHealthProxy(
   phases = []
 ) {
-  if (phases.length === 0) {
+  if (!phases.length) {
     return null;
   }
 
-  const completed =
-    phases.filter(
-      (phase) =>
-        phase.status ===
-          "COMPLETED"
-    ).length;
+  const phaseScores = phases.map(
+    (phase) => {
+      const tasks =
+        phase.tasks || [];
 
-  return (
-    completed /
-    phases.length
-  ) * 100;
+      if (!tasks.length) {
+        return 0;
+      }
+
+      const completed =
+        tasks.filter(
+          (task) =>
+            task.status === "DONE"
+        ).length;
+
+      return (
+        completed /
+        tasks.length
+      ) * 100;
+    }
+  );
+
+  const average =
+    phaseScores.reduce(
+      (sum, score) =>
+        sum + score,
+      0
+    ) / phaseScores.length;
+
+  return Number(
+    average.toFixed(2)
+  );
 }
 
 export function calculateMilestoneRiskProxy(
@@ -26,7 +47,11 @@ export function calculateMilestoneRiskProxy(
       phases
     );
 
-  return health === null
-    ? null
-    : 100 - health;
+  if (health === null) {
+    return null;
+  }
+
+  return Number(
+    (100 - health).toFixed(2)
+  );
 }

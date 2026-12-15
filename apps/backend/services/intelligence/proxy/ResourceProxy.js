@@ -1,18 +1,22 @@
 export function calculateResourceHealthProxy(
   tasks = []
 ) {
-  const assignments =
-    {};
+  const activeTasks =
+    tasks.filter(
+      (task) =>
+        task.status !== "DONE" &&
+        task.status !==
+          "CANCELLED"
+    );
 
-  tasks.forEach(
+  if (!activeTasks.length) {
+    return null;
+  }
+
+  const assignments = {};
+
+  activeTasks.forEach(
     (task) => {
-      if (
-        task.status ===
-          "DONE"
-      ) {
-        return;
-      }
-
       const resource =
         task.assigneeId ||
         "UNASSIGNED";
@@ -28,63 +32,65 @@ export function calculateResourceHealthProxy(
     }
   );
 
-  const maxWorkload =
-    Math.max(
-      0,
-      ...Object.values(
-        assignments
-      )
+  const workloads =
+    Object.values(
+      assignments
     );
 
-  //
-  // Sprint 5 proxy only.
-  //
-  const capacity = 10;
+  const maxWorkload =
+    Math.max(...workloads);
+
+  const averageWorkload =
+    workloads.reduce(
+      (sum, value) =>
+        sum + value,
+      0
+    ) / workloads.length;
 
   const utilisation =
-    (
-      maxWorkload /
-      capacity
-    ) * 100;
+    averageWorkload === 0
+      ? 0
+      : (
+          maxWorkload /
+          averageWorkload
+        ) * 100;
 
   let rcr = 0;
 
-  if (
-    utilisation <= 85
-  ) {
+  if (utilisation <= 85) {
     rcr = 0;
   } else if (
     utilisation <= 100
   ) {
     rcr =
-      (
-        utilisation -
-        85
-      ) * 2;
+      (utilisation - 85) *
+      2;
   } else if (
     utilisation <= 120
   ) {
     rcr =
       30 +
       (
-        (
-          utilisation -
-          100
-        ) * 2.5
-      );
+        utilisation -
+        100
+      ) *
+        2.5;
   } else {
-    rcr =
-      Math.min(
-        100,
-        80 +
+    rcr = Math.min(
+      100,
+      80 +
         (
           utilisation -
           120
         )
-      );
+    );
   }
 
-  return 100 - rcr;
+  return Number(
+    (
+      100 - rcr
+    ).toFixed(2)
+  );
 }
 
 export function calculateResourceRiskProxy(
@@ -95,7 +101,11 @@ export function calculateResourceRiskProxy(
       tasks
     );
 
-  return health === null
-    ? null
-    : 100 - health;
+  if (health === null) {
+    return null;
+  }
+
+  return Number(
+    (100 - health).toFixed(2)
+  );
 }

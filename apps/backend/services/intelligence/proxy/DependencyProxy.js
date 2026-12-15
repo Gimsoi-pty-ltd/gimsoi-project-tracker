@@ -4,15 +4,12 @@ export function calculateDependencyHealthProxy(
   const activeTasks =
     tasks.filter(
       (task) =>
-        task.status !==
-          "DONE" &&
+        task.status !== "DONE" &&
         task.status !==
           "CANCELLED"
     );
 
-  if (
-    activeTasks.length === 0
-  ) {
+  if (!activeTasks.length) {
     return null;
   }
 
@@ -20,10 +17,11 @@ export function calculateDependencyHealthProxy(
     activeTasks.filter(
       (task) =>
         task.status ===
-          "BLOCKED"
+          "BLOCKED" ||
+        task.isBlocked === true
     );
 
-  const btr =
+  const blockedTaskRate =
     (
       blockedTasks.length /
       activeTasks.length
@@ -32,12 +30,14 @@ export function calculateDependencyHealthProxy(
   const dependencyRisk =
     Math.min(
       100,
-      0.6 * btr
+      blockedTaskRate
     );
 
-  return (
-    100 -
-    dependencyRisk
+  const dependencyHealth =
+    100 - dependencyRisk;
+
+  return Number(
+    dependencyHealth.toFixed(2)
   );
 }
 
@@ -49,7 +49,11 @@ export function calculateDependencyRiskProxy(
       tasks
     );
 
-  return health === null
-    ? null
-    : 100 - health;
+  if (health === null) {
+    return null;
+  }
+
+  return Number(
+    (100 - health).toFixed(2)
+  );
 }

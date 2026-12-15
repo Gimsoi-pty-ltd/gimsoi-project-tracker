@@ -1,10 +1,12 @@
+import prisma from "../../lib/prisma.js";
+
 import {
   getProjectDelayRisk,
 } from "./delayRisk.service.js";
 
 import {
   getProjectDataQuality,
-} from "../data-quality/dataQuality.service.js";
+} from "./dataQuality.service.js";
 
 import {
   calculateMilestoneRiskProxy,
@@ -22,8 +24,7 @@ import {
   getRiskLevel,
 } from "../../utils/intelligence/classifications.js";
 
-import prisma
-  from "../../lib/prisma.js";
+import { NotFoundError } from "../../utils/errors.js";
 
 export async function getProjectRiskScore(
   projectId
@@ -35,9 +36,19 @@ export async function getProjectRiskScore(
       },
       include: {
         tasks: true,
-        phases: true,
+        phases: {
+          include: {
+            tasks: true,
+          },
+        },
       },
     });
+
+  if (!project) {
+    throw new NotFoundError(
+      "Project not found"
+    );
+  }
 
   const delayRisk =
     await getProjectDelayRisk(
@@ -52,22 +63,29 @@ export async function getProjectRiskScore(
   const milestoneRisk =
     calculateMilestoneRiskProxy(
       project.phases
-    );
+    ) ?? 0;
 
   const dependencyRisk =
     calculateDependencyRiskProxy(
       project.tasks
-    );
+    ) ?? 0;
 
   const resourceRisk =
     calculateResourceRiskProxy(
       project.tasks
-    );
+    ) ?? 0;
+
+  const delayRiskScore =
+    delayRisk?.score ?? 0;
+
+  const dataQualityRisk =
+    quality?.dataQualityRisk ??
+    0;
 
   const score =
     (
       0.30 *
-      delayRisk.score
+      delayRiskScore
     ) +
     (
       0.25 *
@@ -83,22 +101,57 @@ export async function getProjectRiskScore(
     ) +
     (
       0.10 *
-      quality.dataQualityRisk
+      dataQualityRisk
+    );
+
+  const finalScore =
+    Number(
+      score.toFixed(2)
     );
 
   return {
     projectId,
 
-    score:
-      Number(
-        score.toFixed(2)
-      ),
+    score: finalScore,
 
     level:
       getRiskLevel(
-        score
+        finalScore
       ),
 
     mode: "PROXY",
+
+    components: {
+      delayRisk:
+        Number(
+          delayRiskScore.toFixed(
+            2
+          )
+        ),
+      milestoneRisk:
+        Number(
+          milestoneRisk.toFixed(
+            2
+          )
+        ),
+      dependencyRisk:
+        Number(
+          dependencyRisk.toFixed(
+            2
+          )
+        ),
+      resourceRisk:
+        Number(
+          resourceRisk.toFixed(
+            2
+          )
+        ),
+      dataQualityRisk:
+        Number(
+          dataQualityRisk.toFixed(
+            2
+          )
+        ),
+    },
   };
 }

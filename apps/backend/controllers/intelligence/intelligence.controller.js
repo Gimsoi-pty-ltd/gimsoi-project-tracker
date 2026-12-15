@@ -14,6 +14,10 @@ import {
   getIntelligenceSummary,
 } from "../../services/intelligence/intelligenceSummary.service.js";
 
+import {
+  getProjectDataQuality,
+} from "../../services/intelligence/dataQuality.service.js";
+
 export const getHealth =
   async (req, res, next) => {
     try {
@@ -53,6 +57,23 @@ export const getDelayRisk =
     try {
       const result =
         await getProjectDelayRisk(
+          req.params.id
+        );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+export const getDataQuality =
+  async (req, res, next) => {
+    try {
+      const result =
+        await getProjectDataQuality(
           req.params.id
         );
 
