@@ -85,7 +85,7 @@ const normalizeOptionalIdList = (value, fieldName) => {
 };
 
 export const createTask = async ({ taskData, context, requestingUser }) => {
-    const { title, description, priority, isBlocked, dueDate, storyPoints, parentTaskId, ownerIds, teamIds } = taskData;
+    const { title, description, status, priority, isBlocked, dueDate, storyPoints, parentTaskId, ownerIds, teamIds } = taskData;
     const { projectId, sprintId, phaseId, reporterId, assigneeId } = context;
     const { role: userRole } = requestingUser;
     const normalizedOwnerIds = normalizeOptionalIdList(ownerIds, 'ownerIds');
@@ -171,7 +171,7 @@ export const createTask = async ({ taskData, context, requestingUser }) => {
                 assigneeId,
                 ownerIds: normalizedOwnerIds,
                 teamIds: normalizedTeamIds,
-                status: TASK_STATUS.TODO,
+                status: status || TASK_STATUS.TODO,
                 storyPoints: storyPoints !== undefined ? Number(storyPoints) : null,
                 priority: priority || 'MEDIUM',
                 isBlocked: isBlocked || false,
@@ -190,7 +190,7 @@ export const createTask = async ({ taskData, context, requestingUser }) => {
                 taskId: task.id,
                 userId: requestingUser.id,
                 action: "CREATED",
-                newValue: { title, status: TASK_STATUS.TODO }
+                newValue: { title, status: status || TASK_STATUS.TODO }
             });
         }
 

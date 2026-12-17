@@ -22,6 +22,7 @@ const SAFE_USER_SELECT = {
   version: true,
   jobTitle: true,
   phone: true,
+  department: true,
 };
 
 /**
@@ -62,7 +63,7 @@ export const getUsers = async (query) => {
  * @param {{ email: string, password: string, fullName: string, role: string }} data
  * @returns {User}
  */
-export const adminCreateUser = async ({ email, password, fullName, role }) => {
+export const adminCreateUser = async ({ email, password, fullName, role, department }) => {
   try {
     const hashedPassword = await bcryptjs.hash(password, BCRYPT_SALT_ROUNDS);
 
@@ -72,6 +73,7 @@ export const adminCreateUser = async ({ email, password, fullName, role }) => {
         password: hashedPassword,
         fullName,
         role,
+        department: department || null,
         // Admin-created accounts are pre-verified; no verification email loop.
         isVerified: true,
       },
