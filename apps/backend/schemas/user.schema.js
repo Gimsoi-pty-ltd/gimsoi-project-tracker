@@ -8,6 +8,7 @@ export const adminCreateUserSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   fullName: z.string().min(1, 'Full name is required').max(100),
   role: RoleEnum,
+  department: z.string().max(100).optional().nullable(),
 });
 
 export const updateUserRoleSchema = z.object({
@@ -20,6 +21,7 @@ export const updateProfileSchema = z.object({
   email: z.string().email('Invalid email address').optional(),
   jobTitle: z.string().max(100).optional().nullable(),
   phone: z.string().max(30).optional().nullable(),
+  department: z.string().max(100).optional().nullable(),
   version: z.number().int().positive('version is required for optimistic locking'),
 }).refine(
   (data) => Object.keys(data).length > 1,
