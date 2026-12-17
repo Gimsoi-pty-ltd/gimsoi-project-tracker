@@ -30,7 +30,14 @@ const taskTitles = [
     'Design Email Templates', 'Build Search Feature', 'Refactor State Management'
 ];
 const projectNames = ['Website Redesign', 'Mobile App V2', 'Internal Dashboard', 'Client Portal'];
-const clientNames = ['Acme Corp', 'Globex Corporation', 'Initech', 'Soylent Corp'];
+const clientNames = ['Acme Corp', 'Globex Corporation', 'Initech', 'Soylent Corp', 'Gimsoi'];
+const departments = ['Frontend', 'Backend', 'DevOps', 'QA', 'Business Development', 'Data Analytics'];
+const frontendDepartment = departments[0];
+const backendDepartment = departments[1];
+const devopsDepartment = departments[2];
+const qaDepartment = departments[3];
+const bdDepartment = departments[4];
+const dataDepartment = departments[5];
 
 async function main() {
     console.log('Starting rich seed...');
@@ -115,7 +122,326 @@ async function main() {
         },
     });
 
-    const teamUsers = [admin, pm, intern];
+    // Gimsoi Users - Dummy accounts
+
+    const tirelo = await prisma.user.upsert({
+        where: { email: 'tirelo@gimsoi.com' },
+        update: {},
+        create: {
+            email: 'tirelo@gimsoi.com',
+            fullName: 'Tirelo Maile',
+            password: passwordHash,
+            role: 'ADMIN',
+            isVerified: true,
+        },
+    });
+
+       const thabo = await prisma.user.upsert({
+        where: { email: 'thabo@gimsoi.com' },
+        update: { department: backendDepartment },
+        create: {
+            email: 'thabo@gimsoi.com',
+            fullName: 'Thabo Mootwana',
+            password: passwordHash,
+            role: 'PM',
+            department: backendDepartment,
+            isVerified: true,
+        },
+    });
+
+       const regomoditswe = await prisma.user.upsert({
+        where: { email: 'regomoditswe@gimsoi.com' },
+        update: { department: bdDepartment},
+        create: {
+            email: 'regomoditswe@gimsoi.com',
+            fullName: 'Regomoditswe Mogorosi',
+            password: passwordHash,
+            role: 'PM',
+            department: bdDepartment,
+            isVerified: true,
+        },
+    });
+
+     const mojalefa = await prisma.user.upsert({
+        where: { email: 'mojalefa@gimsoi.com' },
+        update: { department: backendDepartment },
+        create: {
+            email: 'mojalefa@gimsoi.com',
+            fullName: 'Mojalefa Matshepe',
+            password: passwordHash,
+            role: 'INTERN',
+            department: backendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const kgalalelo = await prisma.user.upsert({
+        where: { email: 'kgalalelo@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'kgalalelo@gimsoi.com',
+            fullName: 'Kgalalelo Modise',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const brytom = await prisma.user.upsert({
+        where: { email: 'brytom@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'brytom@gimsoi.com',
+            fullName: 'Brytom Mello',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment, 
+            isVerified: true,
+        },
+    });
+
+    const boitumelo = await prisma.user.upsert({
+        where: { email: 'boitumelo@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'boitumelo@gimsoi.com',
+            fullName: 'Boitumelo Molekane',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const sellonyane = await prisma.user.upsert({
+        where: { email: 'sellonyane@gimsoi.com' },
+        update: { department: backendDepartment },
+        create: {
+            email: 'sellonyane@gimsoi.com',
+            fullName: 'Sellonyane Mokati',
+            password: passwordHash,
+            role: 'INTERN',
+            department: backendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const minenhle = await prisma.user.upsert({
+        where: { email: 'minenhle@gimsoi.com' },
+        update: { department: devopsDepartment },
+        create: {
+            email: 'minenhle@gimsoi.com',
+            fullName: 'Minenhle Langa',
+            password: passwordHash,
+            role: 'INTERN',
+            department: devopsDepartment,
+            isVerified: true,
+        },
+    });
+
+    const lefuno = await prisma.user.upsert({
+        where: { email: 'lefuno@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'lefuno@gimsoi.com',
+            fullName: 'Lefuno Sadiki',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const tebogo = await prisma.user.upsert({
+        where: { email: 'tebogo@gimsoi.com' },
+        update: { department: devopsDepartment },
+        create: {
+            email: 'tebogo@gimsoi.com',
+            fullName: 'Tebobo Letsholonyane',
+            password: passwordHash,
+            role: 'INTERN',
+            department: devopsDepartment,
+            isVerified: true,
+        },
+    });
+
+    const nteboheng = await prisma.user.upsert({
+        where: { email: 'nteboheng@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'nteboheng@gimsoi.com',
+            fullName: 'Nteboheng Mosikidi',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const phemelo = await prisma.user.upsert({
+        where: { email: 'phemelo@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'phemelo@gimsoi.com',
+            fullName: 'Phemelo Mafuma',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const sinenhlanhla = await prisma.user.upsert ({
+        where: { email: 'sinenhlanhla@gimsoi.com'},
+        update: { department: bdDepartment },
+        create: {
+            email: 'sinenhlanhla@gimsoi.com',
+            fullName: 'Sedima Mohale',
+            password: passwordHash,
+            role: 'INTERN',
+            department: bdDepartment,
+            isVerified: true,
+        },
+    });
+
+    const sehulong = await prisma.user.upsert({
+        where: { email: 'sehulong@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'sehulong@gimsoi.com',
+            fullName: 'Sehulong Koopedi',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const thabang = await prisma.user.upsert({
+        where: { email: 'thabang@gimsoi.com' },
+        update: { department: backendDepartment },
+        create: {
+            email: 'thabang@gimsoi.com',
+            fullName: 'Thabang Selowa',
+            password: passwordHash,
+            role: 'INTERN',
+            department: backendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const zeke = await prisma.user.upsert({
+        where: { email: 'zeke@gimsoi.com' },
+        update: { department: frontendDepartment },
+        create: {
+            email: 'zeke@gimsoi.com',
+            fullName: 'Zeke Baloyi',
+            password: passwordHash,
+            role: 'INTERN',
+            department: frontendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const mahmood = await prisma.user.upsert({
+        where: { email: 'mahmood@gimsoi.com' },
+        update: { department: backendDepartment },
+        create: {
+            email: 'mahmood@gimsoi.com',
+            fullName: 'Mahmood Chalamanda',
+            password: passwordHash,
+            role: 'INTERN',
+            department: backendDepartment,
+            isVerified: true,
+        },
+    });
+
+    const kamogelo = await prisma.user.upsert({
+        where: { email: 'kamogelo@gimsoi.com' },
+        update: { department: bdDepartment },
+        create: {
+            email: 'kamogelo@gimsoi.com',
+            fullName: 'Kamogelo Molefe',
+            password: passwordHash,
+            role: 'INTERN',
+            department: bdDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const naledi = await prisma.user.upsert({
+        where: { email: 'naledi@gimsoi.com' },
+        update: { department: bdDepartment },
+        create: {
+            email: 'naledi@gimsoi.com',
+            fullName: 'Naledi Mohoje',
+            password: passwordHash,
+            role: 'INTERN',
+            department: bdDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const siyabonga = await prisma.user.upsert({
+        where: { email: 'siyabonga@gimsoi.com' },
+        update: { department: dataDepartment },
+        create: {
+            email: 'siyabonga@gimsoi.com',
+            fullName: 'Siyabonga Saule',
+            password: passwordHash,
+            role: 'INTERN',
+            department: dataDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const sanele = await prisma.user.upsert({
+        where: { email: 'sanele@gimsoi.com' },
+        update: { department: dataDepartment },
+        create: {
+            email: 'sanele@gimsoi.com',
+            fullName: 'Sanele Mthembu',
+            password: passwordHash,
+            role: 'INTERN',
+            department: dataDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const lebogang = await prisma.user.upsert({
+        where: { email: 'lebogang@gimsoi.com' },
+        update: { department: dataDepartment },
+        create: {
+            email: 'lebogang@gimsoi.com',
+            fullName: 'Lebogang Thema',
+            password: passwordHash,
+            role: 'INTERN',
+            department: dataDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const thuto = await prisma.user.upsert({
+        where: { email: 'thuto@gimsoi.com' },
+        update: { department: dataDepartment },
+        create: {
+            email: 'thuto@gimsoi.com',
+            fullName: 'Thuto Mkhatswa',
+            password: passwordHash,
+            role: 'INTERN',
+            department: dataDepartment,
+            isVerified: true,
+
+        },
+    });
+
+    const teamUsers = [admin, pm, intern ];
     const allUsers = [...teamUsers, clientUser];
 
     // 2. Create Clients
@@ -149,16 +475,13 @@ async function main() {
 
         // Add Members to Project
         for (const user of allUsers) {
-            // Give 50% chance to be in project, but always include PM
-            if (user.id === pm.id || Math.random() > 0.5) {
-                await prisma.projectMember.create({
-                    data: {
-                        projectId: project.id,
-                        userId: user.id,
-                        role: user.id === pm.id ? 'OWNER' : 'MEMBER'
-                    }
-                });
-            }
+            await prisma.projectMember.create({
+                data: {
+                    projectId: project.id,
+                    userId: user.id,
+                    role: user.id === pm.id ? 'OWNER' : 'MEMBER'
+                }
+            });
         }
 
         // 4. Create Phases for Project
@@ -260,8 +583,8 @@ async function main() {
                     projectId: project.id,
                     sprintId,
                     phaseId: randomElement(phases).id,
-                    assigneeId: randomElement(teamUsers).id, // Assign to internal team
-                    reporterId: randomElement(allUsers).id,
+                    assigneeId: teamUsers[t % teamUsers.length].id,
+                    reporterId: pm.id,
                     priority,
                     dueDate,
                     completedAt,
@@ -280,7 +603,7 @@ async function main() {
                 await prisma.activityLog.create({
                     data: {
                         taskId: task.id,
-                        userId: randomElement(allUsers).id,
+                        userId: pm.id,
                         action: randomElement(actions),
                         createdAt: pastDate(randomInt(1, 30)),
                     }
@@ -294,7 +617,7 @@ async function main() {
                         data: {
                             content: `This is a sample comment #${i + 1} for task: ${title}.`,
                             taskId: task.id,
-                            userId: randomElement(teamUsers).id,
+                            userId: pm.id,
                             createdAt: pastDate(randomInt(1, 30)),
                         }
                     });
@@ -318,7 +641,726 @@ async function main() {
         projects.push(project);
     }
 
-    console.log(`Seed completed successfully! Generated ${projects.length} projects with phases, sprints, and tasks.`);
+    const aiLayerProject = await prisma.project.create({
+        data: {
+            name: 'AI Layer',
+            status: 'ACTIVE',
+            clientId: clients[4].id,
+            createdByUserId: tirelo.id,
+            description: 'AI Layer project with explicitly assigned sprint tasks.',
+            milestones: JSON.stringify([
+                'Architecture and requirements approved',
+                'Frontend information experience completed',
+                'Recommendation engine validated',
+                'Demo and rollout plan prepared',
+                'Stress testing'
+            ]),
+            members: {
+                create: [
+                    { userId: tirelo.id, role: 'OWNER' },
+                    { userId: thabo.id, role: 'OWNER' },
+                    { userId: regomoditswe.id, role: 'MEMBER' },
+                    { userId: zeke.id, role: 'MEMBER' },
+                    { userId: sehulong.id, role: 'MEMBER' },
+                    { userId: lefuno.id, role: 'MEMBER' },
+                    { userId: nteboheng.id, role: 'MEMBER' },
+                    { userId: brytom.id, role: 'MEMBER' },
+                    { userId: phemelo.id, role: 'MEMBER' },
+                    { userId: kgalalelo.id, role: 'MEMBER' },
+                    { userId: boitumelo.id, role: 'MEMBER' },
+                    { userId: mahmood.id, role:'MEMBER' },
+                    { userId: thabang.id, role: 'MEMBER' },
+                    { userId: sellonyane.id, role: 'MEMBER' },
+                    { userId: mojalefa.id, role: 'MEMBER' },
+                    { userId: tebogo.id, role: 'MEMBER' },
+                    { userId: minenhle.id, role: 'MEMBER' },
+                    { userId: siyabonga.id, role: 'MEMBER' },
+                    { userId: sanele.id, role: 'MEMBER' },
+                    { userId: sinenhlanhla.id, role: 'MEMBER' },
+                    { userId: lebogang.id, role: 'MEMBER' },
+                    { userId: naledi.id, role: 'MEMBER' },
+                    { userId: thuto.id, role: 'MEMBER' },
+                    { userId: kamogelo.id, role: 'MEMBER' },
+                ],
+            },
+        },
+    });
+
+    const aiLayerPhases = [];
+    const aiLayerPhaseDefinitions = [
+        { name: 'Architecture & Requirements', status: 'COMPLETED', startDate: pastDate(56), endDate: pastDate(42) },
+        { name: 'Frontend Experience', status: 'ACTIVE', startDate: pastDate(41), endDate: futureDate(7) },
+        { name: 'Recommendation Engine', status: 'DRAFT', startDate: futureDate(8), endDate: futureDate(21) },
+        { name: 'Pilot & Rollout', status: 'DRAFT', startDate: futureDate(22), endDate: futureDate(35) },
+    ];
+    for (const [phaseOrder, phaseDefinition] of aiLayerPhaseDefinitions.entries()) {
+        const phase = await prisma.phase.create({
+            data: {
+                ...phaseDefinition,
+                description: `AI Layer milestone: ${phaseDefinition.name}`,
+                order: phaseOrder,
+                projectId: aiLayerProject.id,
+            },
+        });
+        aiLayerPhases.push(phase);
+    }
+
+    const aiLayerSprintOne = await prisma.sprint.create({
+        data: {
+            name: 'Sprint 1',
+            goal: 'Define the AI Layer architecture and requirements.',
+            status: 'CLOSED',
+            projectId: aiLayerProject.id,
+            startDate: pastDate(56),
+            endDate: pastDate(42),
+            createdByUserId: tirelo.id,
+        },
+    });
+
+    const aiLayerSprintTwo = await prisma.sprint.create({
+        data: {
+            name: 'Sprint 2',
+            goal: 'Define recommendations rules and employee capacity requirements',
+            status: 'CLOSED',
+            projectId: aiLayerProject.id,
+            startDate: pastDate(41),
+            endDate: pastDate(28),
+            createdByUserId: tirelo.id,
+        },
+    });
+
+      const aiLayerSprintThree = await prisma.sprint.create({
+        data: {
+            name: 'Sprint 3',
+            goal: 'Validate AI agent user journeys and dashboard requirements',
+            status: 'CLOSED',
+            projectId: aiLayerProject.id,
+            startDate: pastDate(27),
+            endDate: pastDate(14),
+            createdByUserId: tirelo.id,
+        },
+    });
+
+    const aiLayerSprintFour = await prisma.sprint.create({
+        data: {
+            name: 'Sprint 4',
+            goal: 'Finalise requirements',
+            status: 'ACTIVE',
+            projectId: aiLayerProject.id,
+            startDate: pastDate(7),
+            endDate: futureDate(7),
+            createdByUserId: tirelo.id,
+        },
+    });
+
+    const aiLayerSprintFive = await prisma.sprint.create({
+        data: {
+            name: 'Sprint 5',
+            goal: 'Prepare demo, rollout communication and phase 2 roadmap',
+            status: 'PLANNING',
+            projectId: aiLayerProject.id,
+            startDate: futureDate(8),
+            endDate: futureDate(22),
+            createdByUserId: tirelo.id,
+        },
+    });
+    const frontendLabel = await prisma.label.create({
+        data: {
+            name: frontendDepartment,
+            color: '#2563EB',
+            projectId: aiLayerProject.id,
+        },
+    });
+    const aiLayerTasks = [
+
+        //sprint 1 tasks
+
+        {
+            title: 'Login Page - Information icon',
+            description: 'Provide users with additional information about the login page',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: zeke.id,
+            teamIds: [sehulong.id],
+            storyPoints: 2,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+            title: 'SignUp page - Information icon',
+            description: 'Provide users with additional information about the sign-up page',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: lefuno.id,
+            teamIds: [nteboheng.id],
+            storyPoints: 3,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+            title: 'Aggregate View',
+            description: 'A UI component used in dashboard, project management tools and data analytics.',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: brytom.id,
+            teamIds: [phemelo.id],
+            storyPoints: 10,
+            priority: 'MEDIUM',
+            status: 'TODO',
+        },
+        {
+            title: 'Information Column',
+            description: 'To give users a quick overview of all their projects.',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: kgalalelo.id,
+            teamIds: [boitumelo.id],
+            storyPoints: 10,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Backend Development API & Services',
+            description: 'Implement risk fields, scoring logic and supporting baceknd API',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: mahmood.id,
+            teamIds: [thabang.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+
+        {
+           title: 'Backend Development API & Services',
+            description: 'Implement risk fields, scoring logic and supporting baceknd API',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: thabang.id,
+            teamIds: [mahmood.id],
+            storyPoints: 3,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+         {
+           title: 'Backend Development API & Services',
+            description: 'Implement risk fields, scoring logic and supporting baceknd API',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: sellonyane.id,
+            teamIds: [thabo.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+         {
+           title: 'Backend Development API & Services',
+            description: 'Implement risk fields, scoring logic and supporting baceknd API',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: thabo.id,
+            teamIds: [sellonyane.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Setup the initial CI/CD pipeline using GitHub Actions',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: mojalefa.id,
+            teamIds: [tebogo.id],
+            storyPoints: 3,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Deploy the first version of the backend',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: tebogo.id,
+            teamIds: [mojalefa.id],
+            storyPoints: 6,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+         {
+           title: 'Deploy Frontend and Verifiy backend health endpoints',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: minenhle.id,
+            teamIds: [mojalefa.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+
+         {
+           title: 'Project risk indicators',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: sinenhlanhla.id,
+            teamIds: [regomoditswe.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Business requirements',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: regomoditswe.id,
+            teamIds: [sinenhlanhla.id],
+            storyPoints: 3,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Acceptance criteria',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: naledi.id,
+            teamIds: [regomoditswe.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'AI Business rules',
+            description: '',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: kamogelo.id,
+            teamIds: [regomoditswe.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+
+        {
+           title: 'Data Science & AI Design',
+            description: 'define ai agent capabilities',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: siyabonga.id,
+            teamIds: [lebogang.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Business Requirements & Process Mapping',
+            description:  'Identify stakeholders',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: lebogang.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Data Model',
+            description:  'Cretae the data fields and ownership',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: thuto.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Tracker Structure',
+            description:  'design the project tracker structure',
+            sprintId: aiLayerSprintOne.id,
+            phaseId: aiLayerPhases[0].id,
+            assigneeId: sanele.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+
+        // SPRINT 02
+
+         {
+           title: 'Secure the Anthropic API key',
+            description:  'Secure AI API integration',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: mojalefa.id,
+            teamIds: [tebogo.id],
+            storyPoints: 3,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Deploy the updated frontend code',
+            description:  'Secure AI API integration',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: tebogo.id,
+            teamIds: [minenhle.id],
+            storyPoints: 2,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Test and Validate the Gmail SMTP',
+            description:  'Secure AI API integration',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: minenhle.id,
+            teamIds: [mojalefa.id],
+            storyPoints: 2,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Implement recommendation logic',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: thabang.id,
+            teamIds: [thabo.id],
+            storyPoints: 4,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Expose recommendations results',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: mahmood.id,
+            teamIds: [thabo.id],
+            storyPoints: 5,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: 'Support API integration',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: thabo.id,
+            teamIds: [tirelo.id],
+            storyPoints: 5,
+            priority: 'URGENT',
+            status: 'TODO',
+        },
+        {
+           title: 'Support capacity data and model requirements',
+            description:  'Validate endpoint behaviour, permissions and response format',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: mojalefa.id,
+            teamIds: [tirelo.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'BLOCKED',
+        },
+        {
+           title: 'Test API behaviour',
+            description:  'maintain technical and API documentation',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: sellonyane.id,
+            teamIds: [tirelo.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Recommendations Rule',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: kamogelo.id,
+            teamIds: [sinenhlanhla.id],
+            storyPoints: 6,
+            priority: 'LOW',
+            status: 'TODO',
+        },
+        {
+           title: 'Recommendations Rule',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: kamogelo.id,
+            teamIds: [sinenhlanhla.id],
+            storyPoints: 6,
+            priority: 'LOW',
+            status: 'TODO',
+        },
+        {
+           title: 'Employee capacity and workload requirements',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: sinenhlanhla.id,
+            teamIds: [tirelo.id],
+            storyPoints: 7,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Business Validation',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: regomoditswe.id,
+            teamIds: [sinenhlanhla.id],
+            storyPoints: 6,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Recommendation use cases',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: nteboheng.id,
+            teamIds: [sinenhlanhla.id],
+            storyPoints: 8,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'AI Intelligence & decision engine',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: nteboheng.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 5,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'AI Governance',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: lebogang.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 5,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Business Rules',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: thuto.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 5,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'KPI intelligence framework',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: sanele.id,
+            teamIds: [siyabonga.id],
+            storyPoints: 5,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'KPI calculations',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: siyabonga.id,
+            teamIds: [lebogang.id],
+            storyPoints: 10,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: 'card design and visual labels',
+            description:  'implement colour-coded priority labels',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: zeke.id,
+            teamIds: [tirelo.id],
+            storyPoints: 4,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: 'Card details and Action buttons',
+            description:  'build the pop-up',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: phemelo.id,
+            teamIds: [tirelo.id],
+            storyPoints: 4,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: 'AI Recommendations page',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: brytom.id,
+            teamIds: [tirelo.id],
+            storyPoints: 4,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: '+Add task button',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: kgalalelo.id,
+            teamIds: [tirelo.id],
+            storyPoints: 2,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Task Status',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: nteboheng.id,
+            teamIds: [tirelo.id],
+            storyPoints: 2,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Sprint 2 Documentation',
+            description:  '',
+            sprintId: aiLayerSprintTwo.id,
+            phaseId: aiLayerPhases[1].id,
+            assigneeId: nteboheng.id,
+            teamIds: [tirelo.id],
+            storyPoints: 1,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        // SPRINT 3
+        {
+           title: 'Health Metrics and Github PR workflow',
+            description:  '',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: boitumelo.id,
+            teamIds: [tirelo.id],
+            storyPoints: 2,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+        {
+           title: 'Project Health Panel',
+            description:  'build the project health panel',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: sehulong.id,
+            teamIds: [tirelo.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Focus today card',
+            description:  'build the focus today card component on the task page',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: brytom.id,
+            teamIds: [tirelo.id],
+            storyPoints: 4,
+            priority: 'MEDIUM',
+            status: 'DONE',
+        },
+        {
+           title: 'Notification Drawer',
+            description:  'Design and implement a notification drawer',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: kgalalelo.id,
+            teamIds: [tirelo.id],
+            storyPoints: 8,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'Task List card Improvement',
+            description:  'Update the task list card to show employees their daily tasks',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: nteboheng.id,
+            teamIds: [tirelo.id],
+            storyPoints: 5,
+            priority: 'HIGH',
+            status: 'DONE',
+        },
+        {
+           title: 'AI project insight & Recommendations',
+            description:  'Develop AI insights and AI recommendations page',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: zeke.id,
+            teamIds: [tirelo.id],
+            storyPoints: 10,
+            priority: 'URGENT',
+            status: 'DONE',
+        },
+        {
+           title: 'Sprint 3 documentation',
+            description:  '',
+            sprintId: aiLayerSprintThree.id,
+            phaseId: aiLayerPhases[2].id,
+            assigneeId: lefuno.id,
+            teamIds: [tirelo.id],
+            storyPoints: 1,
+            priority: 'LOW',
+            status: 'DONE',
+        },
+    ];
+
+    for (const task of aiLayerTasks) {
+        await prisma.task.create({
+            data: {
+                status: 'TODO',
+                priority: 'MEDIUM',
+                ...task,
+                completedAt: task.status === 'DONE' ? new Date() : null,
+                projectId: aiLayerProject.id,
+                reporterId: tirelo.id,
+                labels: { connect: [{ id: frontendLabel.id }] },
+            },
+        });
+    }
+
+    await prisma.projectAnalytics.create({
+        data: {
+            projectId: aiLayerProject.id,
+            totalTasks: aiLayerTasks.length,
+            completedTasks: aiLayerTasks.filter((task) => task.status === 'DONE').length,
+            blockedTasks: 0,
+            cancelledTasks: 0,
+            totalSprints: 5,
+            activeSprints: 1,
+        },
+    });
+
+    console.log(`Seed completed successfully! Generated ${projects.length + 1} projects, including AI Layer with 5 sprints and ${aiLayerTasks.length} explicitly assigned tasks.`);
 }
 
 main()
