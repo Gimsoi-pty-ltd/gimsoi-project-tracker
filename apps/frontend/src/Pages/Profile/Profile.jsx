@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAuthStore } from "../../store/authStore";
 import { useProjectStore } from "../../store/projectStore";
+import { DEPARTMENT_LABELS } from "../../utils/departmentLabels";
 import NavyButton from "../../Components/Buttons/NavyButton";
 import {
   CalendarDays,
@@ -15,6 +16,7 @@ const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
 const getProfileFormValues = (user) => ({
   fullName: user.fullName || user.name || "",
   jobTitle: user.jobTitle || "",
+  department: user.department || "",
   phone: user.phone || "",
   email: user.email || "",
 });
@@ -148,6 +150,7 @@ export default function ProjectTrackerProfilePage() {
       await useAuthStore.getState().updateProfile({
         fullName: formValues.fullName,
         jobTitle: formValues.jobTitle,
+        department: formValues.department,
         phone: formValues.phone,
         email: formValues.email,
       });
@@ -388,6 +391,26 @@ export default function ProjectTrackerProfilePage() {
                     onChange={handleChange}
                     className="w-full border rounded px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   />
+                </div>
+                <div>
+                  <label
+                    htmlFor="profile-department"
+                    className="mb-1 block text-sm font-medium text-gray-700"
+                  >
+                    Department
+                  </label>
+                  <select
+                    id="profile-department"
+                    name="department"
+                    value={formValues.department}
+                    onChange={handleChange}
+                    className="w-full border rounded px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  >
+                    <option value="">No department</option>
+                    {DEPARTMENT_LABELS.map(({ name }) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label
