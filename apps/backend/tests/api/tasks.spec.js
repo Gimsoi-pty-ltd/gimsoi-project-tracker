@@ -19,6 +19,20 @@ test.describe('Task Management - Core CRUD & Pipeline', () => {
         expect(json.data.storyPoints).toBe(5);
     });
 
+    test('Task creation preserves the selected status', async ({ pmApi, testProject }) => {
+        const response = await pmApi.post('/api/tasks', {
+            data: {
+                title: 'Start in progress',
+                projectId: testProject.id,
+                status: 'IN_PROGRESS'
+            }
+        });
+
+        expect(response.status()).toBe(201);
+        const json = await response.json();
+        expect(json.data.status).toBe('IN_PROGRESS');
+    });
+
     test('PM Completes Task lifecycle', async ({ pmApi, testProject, testSprint }) => {
         const taskRes = await pmApi.post('/api/tasks', {
             data: { title: "Task to complete", projectId: testProject.id, sprintId: testSprint.id }

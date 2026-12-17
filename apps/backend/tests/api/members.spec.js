@@ -1,11 +1,9 @@
 import { test, expect } from '../fixtures/authFixtures.js';
 
 test.describe('Project Member API', () => {
-    test('PM can add and remove a member', async ({ pmApi, adminApi, testProject }) => {
-        // 1. Get another user (Intern)
-        const authRes = await adminApi.get('/api/users');
-        const users = (await authRes.json()).data;
-        const intern = users.find(u => u.role === 'INTERN');
+    test('PM can add and remove a member', async ({ pmApi, internApi, testProject }) => {
+        // 1. Get the intern created by the auth fixture
+        const intern = (await (await internApi.get('/api/users/me')).json()).user;
 
         // 2. Add member
         const addRes = await pmApi.post(`/api/projects/${testProject.id}/members`, {
@@ -18,6 +16,7 @@ test.describe('Project Member API', () => {
         expect(listRes.status()).toBe(200);
         const members = (await listRes.json()).data;
         expect(members.some(m => m.userId === intern.id)).toBe(true);
+        expect(members.find(m => m.userId === intern.id).user.department).toBeNull();
 
         // 4. Update member role
         const updateRes = await pmApi.patch(`/api/projects/${testProject.id}/members/${intern.id}`, {
