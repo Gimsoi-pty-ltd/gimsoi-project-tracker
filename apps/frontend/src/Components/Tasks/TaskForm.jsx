@@ -27,6 +27,11 @@ export default function TaskForm({
   const safeTeamIds = Array.isArray(formData?.teamIds)
     ? formData.teamIds
     : [];
+  const groupedUserOptions = userOptions.reduce((groups, user) => {
+    const department = user.department || 'Unassigned department';
+    groups[department] = [...(groups[department] || []), user];
+    return groups;
+  }, {});
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -263,10 +268,12 @@ export default function TaskForm({
             }
           >
             <option value="">Unassigned</option>
-            {userOptions.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.label}
-              </option>
+            {Object.entries(groupedUserOptions).map(([department, members]) => (
+              <optgroup key={department} label={department}>
+                {members.map((user) => (
+                  <option key={user.id} value={user.id}>{user.label}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
@@ -282,18 +289,20 @@ export default function TaskForm({
               </p>
             )}
 
-            {userOptions.map((user) => (
-              <label
-                key={user.id}
-                className="flex items-center gap-2 text-sm py-1"
-              >
-                <input
-                  type="checkbox"
-                  checked={safeOwnerIds.includes(user.id)}
-                  onChange={() => toggleSelection("ownerIds", user.id)}
-                />
-                {user.label}
-              </label>
+            {Object.entries(groupedUserOptions).map(([department, members]) => (
+              <div key={department}>
+                <p className="mt-2 mb-1 text-xs font-semibold uppercase text-gray-500">{department}</p>
+                {members.map((user) => (
+                  <label key={user.id} className="flex items-center gap-2 text-sm py-1">
+                    <input
+                      type="checkbox"
+                      checked={safeOwnerIds.includes(user.id)}
+                      onChange={() => toggleSelection("ownerIds", user.id)}
+                    />
+                    {user.label}
+                  </label>
+                ))}
+              </div>
             ))}
           </div>
         </div>
@@ -309,18 +318,20 @@ export default function TaskForm({
               </p>
             )}
 
-            {userOptions.map((user) => (
-              <label
-                key={user.id}
-                className="flex items-center gap-2 text-sm py-1"
-              >
-                <input
-                  type="checkbox"
-                  checked={safeTeamIds.includes(user.id)}
-                  onChange={() => toggleSelection("teamIds", user.id)}
-                />
-                {user.label}
-              </label>
+            {Object.entries(groupedUserOptions).map(([department, members]) => (
+              <div key={department}>
+                <p className="mt-2 mb-1 text-xs font-semibold uppercase text-gray-500">{department}</p>
+                {members.map((user) => (
+                  <label key={user.id} className="flex items-center gap-2 text-sm py-1">
+                    <input
+                      type="checkbox"
+                      checked={safeTeamIds.includes(user.id)}
+                      onChange={() => toggleSelection("teamIds", user.id)}
+                    />
+                    {user.label}
+                  </label>
+                ))}
+              </div>
             ))}
           </div>
         </div>

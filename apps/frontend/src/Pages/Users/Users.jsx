@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import EmptyState from "../../Components/utils/EmptyState";
 import ErrorAlert from "../../Components/utils/ErrorAlert";
 import { resourceAPI } from "../../api/api";
+import { DEPARTMENT_LABELS } from "../../utils/departmentLabels";
 
 // Must match the backend's Role enum exactly (see user.schema.js RoleEnum)
 const ROLES = ["ADMIN", "PM", "INTERN", "CLIENT"];
 
-const emptyForm = { email: "", password: "", fullName: "", role: "INTERN" };
+const emptyForm = { email: "", password: "", fullName: "", role: "INTERN", department: "" };
 
 const Users = () => {
   const [showModal, setShowModal] = useState(false);
@@ -193,6 +194,7 @@ const Users = () => {
                 <th>Email</th>
                 <th>Role</th>
                 <th>Job Title</th>
+                <th>Department</th>
                 <th>Verified</th>
                 <th>Actions</th>
               </tr>
@@ -215,6 +217,7 @@ const Users = () => {
                   </td>
 
                   <td>{user.jobTitle || "—"}</td>
+                  <td>{user.department || "—"}</td>
 
                   <td>
                     <span
@@ -300,6 +303,17 @@ const Users = () => {
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+
+              <select
+                value={formData.department}
+                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                className="border p-2 rounded col-span-2"
+              >
+                <option value="">No department</option>
+                {DEPARTMENT_LABELS.map(({ name }) => (
+                  <option key={name} value={name}>{name}</option>
                 ))}
               </select>
             </div>

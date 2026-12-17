@@ -101,6 +101,7 @@ export default function TaskModal({ isOpen, onClose, task = null, initialSprintI
       setUserOptions(memberUsers.map((member) => ({
         id: member.id,
         label: member.fullName || member.email || 'Project member',
+        department: member.department || '',
       })));
       setParentTaskOptions(tasks);
       setSprintOptions(sprints);
