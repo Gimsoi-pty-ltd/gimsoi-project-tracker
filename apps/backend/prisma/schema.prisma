@@ -80,6 +80,7 @@ model User {
   isDeleted                  Boolean   @default(false)
   jobTitle                   String?
   phone                      String?
+  department                 String?
 
   assignedTasks Task[] @relation("TaskAssignee")
   reportedTasks Task[] @relation("TaskReporter")
