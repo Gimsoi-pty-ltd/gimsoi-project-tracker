@@ -21,7 +21,7 @@ const getAssignee = (task) => {
   return task.assignee?.fullName || task.assignedTo?.fullName || "Unassigned";
 };
 
-export default function BlockedTasks() {
+export default function BlockedTasks({ sortBy = "priority" }) {
 const EMPTY = [];
 const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?? EMPTY);
   const { tasks, isLoading, error } = useTaskStore();
@@ -29,7 +29,21 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
 
 
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
-  const blockedTasks = taskSource.filter((t) => (t.status || "").toString().toLowerCase() === "blocked");
+  const PRIORITY_RANK = { URGENT: 0, CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const rankOf = (t) => PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
+
+  const blockedTasks = taskSource
+    .filter((t) => (t.status || "").toString().toLowerCase() === "blocked")
+    .sort((a, b) => {
+      if (sortBy === "priority") return rankOf(a) - rankOf(b);
+      if (sortBy === "dueDate") {
+        const da = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const db = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return da - db;
+      }
+      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "");
+      return 0;
+    });
 
   return (
     <div className="max-w-7xl mx-auto">

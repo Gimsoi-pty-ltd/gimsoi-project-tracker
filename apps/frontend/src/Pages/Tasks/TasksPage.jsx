@@ -69,6 +69,22 @@ function TasksPageContent() {
   const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?? EMPTY);
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
 
+  // WL-02: sort tasks by priority (Urgent -> High -> Medium -> Low)
+  const [sortBy, setSortBy] = useState("priority");
+  const PRIORITY_RANK = { URGENT: 0, CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const rankOf = (t) => PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
+
+  const sortedTasks = [...taskSource].sort((a, b) => {
+    if (sortBy === "priority") return rankOf(a) - rankOf(b);
+    if (sortBy === "dueDate") {
+      const da = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+      const db = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+      return da - db;
+    }
+    if (sortBy === "title") return (a.title || "").localeCompare(b.title || "");
+    return 0;
+  });
+
   // Load tasks on mount only
  useEffect(() => {
   if (!tasks || tasks.length === 0) {
@@ -131,16 +147,28 @@ function TasksPageContent() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl md:text-4xl font-bold text-gray-800">Tasks</h1>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingTask(null);
-              setIsTaskModalOpen(true);
-            }}
-            className="px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-600 text-white text-sm font-medium"
-          >
-            + Add Task
-          </button>
+          <div className="flex items-center gap-2">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort tasks"
+              className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm text-gray-700"
+            >
+              <option value="priority">Sort by: Priority (Urgent → Low)</option>
+              <option value="dueDate">Sort by: Due date</option>
+              <option value="title">Sort by: Title (A–Z)</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTask(null);
+                setIsTaskModalOpen(true);
+              }}
+              className="px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-600 text-white text-sm font-medium"
+            >
+              + Add Task
+            </button>
+          </div>
         </div>
 
        {isIntern && (
@@ -177,8 +205,8 @@ function TasksPageContent() {
           </div>
 
           <div className="p-6">
-            {activeTab === "overdue" && <OverdueTasks />}
-            {activeTab === "blocked" && <BlockedTasks />}
+            {activeTab === "overdue" && <OverdueTasks sortBy={sortBy} />}
+            {activeTab === "blocked" && <BlockedTasks sortBy={sortBy} />}
             {activeTab === "progress" && (
               <div className="space-y-6">
                 <div className="grid gap-6 lg:grid-cols-[minmax(260px,380px)_minmax(320px,1fr)]">
@@ -218,13 +246,13 @@ function TasksPageContent() {
                     <span className="text-xs text-gray-500">{taskSource.length} items</span>
                   </div>
 
-                  {taskSource.length === 0 ? (
+                  {sortedTasks.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-gray-500">
                       No live task cards available yet. Create tasks or select a sprint to populate this view.
                     </div>
                   ) : (
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                      {taskSource.map((task) => (
+                      {sortedTasks.map((task) => (
                         <TaskCard key={task.id} task={task} />
                       ))}
                     </div>
