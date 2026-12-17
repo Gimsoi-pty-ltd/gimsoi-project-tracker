@@ -7,6 +7,7 @@ export const createTaskSchema = z.object({
   title: z.string().min(1, 'Task title is required').max(200),
   description: z.string().max(5000).optional().nullable(),
   projectId: z.string().uuid('projectId must be a valid UUID'),
+  status: TaskStatusEnum.optional().default('TODO'),
   sprintId: z.string().uuid('sprintId must be a valid UUID').optional().nullable(),
   phaseId: z.string().uuid('phaseId must be a valid UUID').optional().nullable(),
   parentTaskId: z.string().uuid('parentTaskId must be a valid UUID').optional().nullable(),
