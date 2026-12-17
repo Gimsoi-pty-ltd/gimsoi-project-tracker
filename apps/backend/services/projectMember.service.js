@@ -38,7 +38,8 @@ export const getMembersByProject = async (projectId) => {
                     fullName: true,
                     email: true,
                     avatarUrl: true,
-                    role: true
+                    role: true,
+                    department: true
                 }
             }
         },
