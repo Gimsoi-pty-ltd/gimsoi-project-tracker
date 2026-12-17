@@ -32,7 +32,7 @@ const getAssignee = (task) => {
   return task.assignee?.fullName || task.assignedTo?.fullName || "Unassigned";
 };
 
-export default function OverdueTasks() {
+export default function OverdueTasks({ sortBy = "priority" }) {
   const EMPTY = [];
 const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?? EMPTY);
   const { tasks, isLoading, error } = useTaskStore();
@@ -41,9 +41,19 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
 
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
   const now = Date.now();
-  const overdueTasks = taskSource.filter(
-    (t) => t.dueDate && new Date(t.dueDate).getTime() < now && t.status?.toLowerCase() !== "completed" && t.status?.toLowerCase() !== "done" && t.status?.toLowerCase() !== "cancelled"
-  );
+  const PRIORITY_RANK = { URGENT: 0, CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const rankOf = (t) => PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
+
+  const overdueTasks = taskSource
+    .filter(
+      (t) => t.dueDate && new Date(t.dueDate).getTime() < now && t.status?.toLowerCase() !== "completed" && t.status?.toLowerCase() !== "done" && t.status?.toLowerCase() !== "cancelled"
+    )
+    .sort((a, b) => {
+      if (sortBy === "priority") return rankOf(a) - rankOf(b);
+      if (sortBy === "dueDate") return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "");
+      return 0;
+    });
 
   return (
     <div className="max-w-7xl mx-auto">
