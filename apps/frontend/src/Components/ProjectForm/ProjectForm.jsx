@@ -5,10 +5,10 @@ import { useProjectStore } from "../../store/projectStore";
 import { fetchAllPages } from "../../api/fetchAllPages";
 
 const STATUS_OPTIONS = [
-  { value: "DRAFT",   label: "Draft"   },
-  { value: "ACTIVE",    label: "Active"    },
-  { value: "COMPLETED",   label: "Completed"   },
-  { value: "ARCHIVED", label: "Archived" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "ARCHIVED", label: "Archived" }
 ];
 
 // ─── Shared input style ───────────────────────────────────────────────────────
@@ -24,7 +24,9 @@ function Dropdown({ value, onChange, options, placeholder, disabled = false }) {
   const selected = options.find((o) => (o.id || o.value) === value);
 
   useEffect(() => {
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const h = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
@@ -37,8 +39,10 @@ function Dropdown({ value, onChange, options, placeholder, disabled = false }) {
         disabled={disabled}
         className={`${inputCls} flex items-center justify-between text-left disabled:cursor-not-allowed disabled:opacity-60 ${!selected ? "text-gray-400" : ""}`}
       >
-        <span>{selected ? (selected.name || selected.label) : placeholder}</span>
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <span>{selected ? selected.name || selected.label : placeholder}</span>
+        <ChevronDown
+          className={`w-4 h-4 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
+        />
       </button>
       {open && (
         <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-white border border-gray-200 rounded-xl shadow-lg py-1 max-h-52 overflow-y-auto">
@@ -50,9 +54,14 @@ function Dropdown({ value, onChange, options, placeholder, disabled = false }) {
               <button
                 key={val}
                 type="button"
-                onClick={() => { onChange(val); setOpen(false); }}
+                onClick={() => {
+                  onChange(val);
+                  setOpen(false);
+                }}
                 className={`flex items-center justify-between w-full px-4 py-2.5 text-sm transition-colors ${
-                  isSelected ? "bg-blue-50 text-blue-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+                  isSelected
+                    ? "bg-blue-50 text-blue-600 font-medium"
+                    : "text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {lbl}
@@ -67,8 +76,14 @@ function Dropdown({ value, onChange, options, placeholder, disabled = false }) {
 }
 
 // ─── Main Form ────────────────────────────────────────────────────────────────
-export default function ProjectForm({ isOpen, onClose, project = null, onSuccess = null }) {
-  const { createProject, updateProject, isLoading, error, clearError } = useProjectStore();
+export default function ProjectForm({
+  isOpen,
+  onClose,
+  project = null,
+  onSuccess = null
+}) {
+  const { createProject, updateProject, isLoading, error, clearError } =
+    useProjectStore();
 
   const empty = {
     name: "",
@@ -78,7 +93,7 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
     description: "",
     status: "DRAFT",
     milestones: [],
-    setupNotes: "",
+    setupNotes: ""
   };
 
   const [formData, setFormData] = useState(empty);
@@ -88,126 +103,103 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
   const [clientsError, setClientsError] = useState(null);
   const [clientsVersion, setClientsVersion] = useState(0);
 
+  const set = (field, value) =>
+    setFormData((current) => ({ ...current, [field]: value }));
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (clearError) clearError();
+    setFormError(null);
+    setFormData(
+      project
+        ? {
+            name: project.name || "",
+            clientId: project.client?.id || project.clientId || "",
+            startDate: project.startDate ? project.startDate.slice(0, 10) : "",
+            endDate: project.endDate ? project.endDate.slice(0, 10) : "",
+            description: project.description || "",
+            status: project.status || "DRAFT",
+            milestones: Array.isArray(project.milestones)
+              ? [...project.milestones]
+              : [],
+            setupNotes: project.setupNotes || ""
+          }
+        : empty
+    );
+  }, [isOpen, project, clearError]);
+
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     setClientOptions(project?.client?.id ? [project.client] : []);
+
     const fetchOptions = async () => {
       setClientsLoading(true);
       setClientsError(null);
       try {
-        const clients = await fetchAllPages('/clients');
+        const clients = await fetchAllPages("/clients");
         if (!cancelled) {
           const currentClient = project?.client;
-          const options = currentClient?.id && !clients.some((client) => client.id === currentClient.id)
-            ? [currentClient, ...clients]
-            : clients;
+          const options =
+            currentClient?.id &&
+            !clients.some((client) => client.id === currentClient.id)
+              ? [currentClient, ...clients]
+              : clients;
           setClientOptions(options);
         }
       } catch (err) {
-        if (!cancelled) setClientsError(err.response?.data?.message || "Could not load client options.");
+        if (!cancelled) {
+          setClientsError(
+            err.response?.data?.message || "Failed to load clients"
+          );
+        }
       } finally {
         if (!cancelled) setClientsLoading(false);
       }
     };
+
     fetchOptions();
-    return () => { cancelled = true; };
-  }, [isOpen, project?.id, clientsVersion]);
-
-  useEffect(() => {
-    if (project) {
-      // milestones is stored as a single String/null column on the backend,
-      // so an existing project may hand us back a JSON string (or, for older
-      // rows saved before this change, a plain-text value). Normalize it
-      // back into an array for the UI either way.
-      let parsedMilestones = [];
-      if (Array.isArray(project.milestones)) {
-        parsedMilestones = project.milestones;
-      } else if (typeof project.milestones === "string" && project.milestones.trim() !== "") {
-        try {
-          const parsed = JSON.parse(project.milestones);
-          parsedMilestones = Array.isArray(parsed) ? parsed : [project.milestones];
-        } catch {
-          parsedMilestones = [project.milestones]; // fallback for legacy plain-text values
-        }
-      }
-      parsedMilestones = parsedMilestones.map((milestone) =>
-        typeof milestone === "string" ? milestone : milestone?.label || milestone?.name || "",
-      );
-
-      setFormData({
-        name:        project.name        || "",
-        clientId:    project.clientId    || "",
-        startDate:   project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : "",
-        endDate:     project.endDate ? new Date(project.endDate).toISOString().split('T')[0] : "",
-        description: project.description || "",
-        status:      project.status      || "DRAFT",
-        milestones:  parsedMilestones,
-        setupNotes:  project.setupNotes  || "",
-      });
-    } else {
-      setFormData(empty);
-    }
-    setFormError(null);
-    clearError();
-  }, [project, isOpen, clearError]);
-
-  const set = (field, value) =>
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, project, clientsVersion]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError(null);
+    if (clearError) clearError();
 
-    if (!formData.name.trim()) {
-      setFormError("Project name is required");
+    if (!project && !formData.clientId) {
+      setFormError("Please select a client");
+      return;
+    }
+    if (
+      formData.startDate &&
+      formData.endDate &&
+      formData.endDate < formData.startDate
+    ) {
+      setFormError("End date must be on or after the start date");
       return;
     }
 
-    if (!project?.id && !formData.clientId) {
-      setFormError("Client is required");
-      return;
-    }
-
-    if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
-      setFormError("End date must be on or after the start date.");
-      return;
-    }
-
-    const milestones = formData.milestones
-      .map((milestone) => milestone.trim())
-      .filter(Boolean);
-    const serializedMilestones = JSON.stringify(milestones);
-    if (serializedMilestones.length > 4000) {
-      setFormError("Milestones exceed the 4,000 character limit. Shorten or remove some entries.");
-      return;
-    }
-
-    // Only send fields the backend's Zod schema actually accepts
-    // (createProjectSchema / updateProjectSchema). Anything else — like the
-    // old `team` field — gets dropped here instead of causing a 400.
-    // `milestones` is stored as a single String/null column, so serialize
-    // the array rather than sending it as-is.
     const payload = {
-      name: formData.name,
+      name: formData.name.trim(),
       clientId: formData.clientId,
-      description: formData.description || undefined,
-      status: formData.status,
+      ...(project && { version: project.version }),
       startDate: formData.startDate || null,
       endDate: formData.endDate || null,
-      milestones: milestones.length
-        ? serializedMilestones
-        : null,
-      setupNotes: formData.setupNotes || null,
+      description: formData.description.trim(),
+      status: formData.status,
+      milestones: formData.milestones
+        .map((milestone) => milestone.trim())
+        .filter(Boolean)
+        .join(", "),
+      setupNotes: formData.setupNotes.trim()
     };
 
     try {
-      if (project?.id) {
-        // updateProjectSchema requires `version` for optimistic locking —
-        // without it the backend 400s with "expected number, received undefined".
-        // clientId isn't part of updateProjectSchema, so drop it on updates.
-        const { clientId, ...updatePayload } = payload;
-        await updateProject(project.id, { ...updatePayload, version: project.version });
+      if (project) {
+        await updateProject(project.id, payload);
       } else {
         await createProject(payload);
       }
@@ -218,12 +210,20 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100 flex-shrink-0">
           <div>
@@ -233,39 +233,58 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
             <h2 className="text-lg font-bold text-gray-900">
               {project ? project.name : "New Project"}
             </h2>
-            <p className="mt-1 text-sm text-gray-500">Set the project details, delivery window, and key milestones.</p>
+            <p className="mt-1 text-sm text-gray-500">
+              Set the project details, delivery window, and key milestones.
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-400 hover:text-gray-600"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Form — scrollable body, header/footer stay fixed so Save is always reachable */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="px-6 py-5 overflow-y-auto flex-1">
-
             {/* Error */}
             {(formError || error || clientsError) && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex gap-3">
                 <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <p className="text-sm text-red-700">{formError || error || clientsError}</p>
-                  {clientsError && !formError && !error && <button type="button" onClick={() => setClientsVersion((version) => version + 1)} className="mt-1 text-xs font-semibold text-red-800 underline">Retry loading clients</button>}
+                  <p className="text-sm text-red-700">
+                    {formError || error || clientsError}
+                  </p>
+                  {clientsError && !formError && !error && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setClientsVersion((version) => version + 1)
+                      }
+                      className="mt-1 text-xs font-semibold text-red-800 underline"
+                    >
+                      Retry loading clients
+                    </button>
+                  )}
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
               {/* Left column */}
               <div className="space-y-4">
                 <div className="border-b border-gray-100 pb-3">
-                  <h3 className="text-sm font-semibold text-gray-900">Project details</h3>
-                  <p className="mt-1 text-xs text-gray-500">Core information visible to project members.</p>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Project details
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Core information visible to project members.
+                  </p>
                 </div>
+
                 {/* Project Name */}
                 <div>
                   <label className={labelCls}>Project Name *</label>
@@ -285,14 +304,23 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
                   <label className={labelCls}>Client {!project && "*"}</label>
                   <Dropdown
                     value={formData.clientId}
-                    onChange={(v) => set("clientId", v)}
+                    onChange={(value) => set("clientId", value)}
                     options={clientOptions}
-                    disabled={clientsLoading || Boolean(project)}
-                    placeholder={clientsLoading ? "Loading clients..." : "Select a client"}
+                    placeholder="Select a client"
+                    disabled={!!project || clientsLoading}
                   />
-                  {!clientsLoading && clientOptions.length === 0 && !clientsError && <p className="mt-1 text-xs text-amber-700">No clients are available. Add a client before creating a project.</p>}
+                  {!clientsLoading &&
+                    clientOptions.length === 0 &&
+                    !clientsError && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        No clients are available. Add a client before creating a
+                        project.
+                      </p>
+                    )}
                   {project && (
-                    <p className="mt-1 text-xs text-gray-400">Client can't be changed after a project is created.</p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Client can't be changed after a project is created.
+                    </p>
                   )}
                 </div>
 
@@ -318,15 +346,21 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
                     rows={4}
                     className={`${inputCls} resize-none`}
                   />
-                  <p className="mt-1 text-right text-xs text-gray-400">{formData.description.length}/2000</p>
+                  <p className="mt-1 text-right text-xs text-gray-400">
+                    {formData.description.length}/2000
+                  </p>
                 </div>
               </div>
 
               {/* Right column */}
               <div className="space-y-4">
                 <div className="border-b border-gray-100 pb-3">
-                  <h3 className="text-sm font-semibold text-gray-900">Schedule &amp; milestones</h3>
-                  <p className="mt-1 text-xs text-gray-500">Dates help teams understand the intended delivery window.</p>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Schedule &amp; milestones
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Dates help teams understand the intended delivery window.
+                  </p>
                 </div>
                 {/* Start + End Date */}
                 <div className="grid grid-cols-2 gap-3">
@@ -361,14 +395,20 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
                     rows={3}
                     className={`${inputCls} resize-none`}
                   />
-                  <p className="mt-1 text-right text-xs text-gray-400">{formData.setupNotes.length}/4000</p>
+                  <p className="mt-1 text-right text-xs text-gray-400">
+                    {formData.setupNotes.length}/4000
+                  </p>
                 </div>
 
                 {/* Milestones */}
                 <div>
                   <label className={labelCls}>Milestones</label>
                   <p className="mb-3 text-xs leading-relaxed text-gray-500">
-                    Milestones are major project checkpoints that mark meaningful outcomes, not individual tasks or work phases. Examples: “Design approved”, “Beta launched”, or “Client handoff”. They appear on the project timeline; track day-to-day work in tasks and phases.
+                    Milestones are major project checkpoints that mark
+                    meaningful outcomes, not individual tasks or work phases.
+                    Examples: “Design approved”, “Beta launched”, or “Client
+                    handoff”. They appear on the project timeline; track
+                    day-to-day work in tasks and phases.
                   </p>
                   <div className="space-y-2">
                     {formData.milestones?.map((m, idx) => (
@@ -384,18 +424,30 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
                             newMilestones[idx] = e.target.value;
                             set("milestones", newMilestones);
                           }}
-                          className={inputCls} />
-                        <button type="button" aria-label={`Remove milestone ${idx + 1}`} onClick={() => {
-                          const newMilestones = formData.milestones.filter((_, i) => i !== idx);
-                          set("milestones", newMilestones);
-                        }} className="rounded-lg border border-gray-200 p-2 text-red-600 hover:bg-red-50"><Trash2 size={16} /></button>
+                          className={inputCls}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove milestone ${idx + 1}`}
+                          onClick={() => {
+                            const newMilestones = formData.milestones.filter(
+                              (_, i) => i !== idx
+                            );
+                            set("milestones", newMilestones);
+                          }}
+                          className="rounded-lg border border-gray-200 p-2 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     ))}
                   </div>
                   <button
                     type="button"
                     className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-900"
-                    onClick={() => set("milestones", [...(formData.milestones || []), ""])}
+                    onClick={() =>
+                      set("milestones", [...(formData.milestones || []), ""])
+                    }
                   >
                     <Plus size={16} /> Add milestone
                   </button>
@@ -405,9 +457,9 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
                     not bundled into this form, so this modal stays focused. */}
                 {project && (
                   <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs text-blue-700 leading-relaxed">
-                    Manage sprints from this project's Overview page, phases from the
-                    Phases page, and tasks (linked to a sprint and/or phase) from the
-                    Dashboard's "+ Add Task" button.
+                    Manage sprints from this project's Overview page, phases
+                    from the Phases page, and tasks (linked to a sprint and/or
+                    phase) from the Dashboard's "+ Add Task" button.
                   </div>
                 )}
               </div>
@@ -416,22 +468,32 @@ export default function ProjectForm({ isOpen, onClose, project = null, onSuccess
 
           {/* Actions — always visible, never scrolls away */}
           <div className="flex gap-3 px-6 py-4 border-t border-gray-100 flex-shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-slate-900 hover:text-white transition-colors"
-            >
-              Cancel
-            </button>
-            <NavyButton
-              type="submit"
-              disabled={isLoading || clientsLoading || (!project && clientOptions.length === 0)}
-              className="flex-1 px-4 py-2.5  hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading
-                ? project ? "Saving..." : "Creating..."
-                : project ? "Save Changes" : "Save"}
-            </NavyButton>
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-slate-900 hover:text-white transition-colors"
+              >
+                Cancel
+              </button>
+              <NavyButton
+                type="submit"
+                disabled={
+                  isLoading ||
+                  clientsLoading ||
+                  (!project && clientOptions.length === 0)
+                }
+                className="flex-1 px-4 py-2.5  hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isLoading
+                  ? project
+                    ? "Saving..."
+                    : "Creating..."
+                  : project
+                    ? "Save Changes"
+                    : "Save"}
+              </NavyButton>
+            </>
           </div>
         </form>
       </div>

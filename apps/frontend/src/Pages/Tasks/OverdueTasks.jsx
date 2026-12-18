@@ -6,6 +6,7 @@ import { useTaskStore } from "../../store/taskStore";
 const urgencyStyle = (priority) => {
   switch ((priority || "").toLowerCase()) {
     case "critical":
+    case "urgent":
     case "high":
       return "text-red-500";
     case "medium":
@@ -19,10 +20,13 @@ const urgencyStyle = (priority) => {
 
 const urgencyLabel = (priority) => {
   switch ((priority || "").toLowerCase()) {
-    case "critical": return "Critical";
-    case "high": return "High";
+    case "critical":
+      case "high":
+    case "urgent":
+      return "Urgent";
+    //case "high": return "High";
     case "medium": return "Moderate";
-    case "low": return "Minor";
+    case "low": return "low";
     default: return priority || "—";
   }
 };
@@ -32,7 +36,7 @@ const getAssignee = (task) => {
   return task.assignee?.fullName || task.assignedTo?.fullName || "Unassigned";
 };
 
-export default function OverdueTasks() {
+export default function OverdueTasks({ sortBy = "priority" }) {
   const EMPTY = [];
 const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?? EMPTY);
   const { tasks, isLoading, error } = useTaskStore();
@@ -41,9 +45,19 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
 
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
   const now = Date.now();
-  const overdueTasks = taskSource.filter(
-    (t) => t.dueDate && new Date(t.dueDate).getTime() < now && t.status?.toLowerCase() !== "completed" && t.status?.toLowerCase() !== "done" && t.status?.toLowerCase() !== "cancelled"
-  );
+  const PRIORITY_RANK = { URGENT: 0,  MEDIUM: 1, LOW: 2 };
+  const rankOf = (t) => PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
+
+  const overdueTasks = taskSource
+    .filter(
+      (t) => t.dueDate && new Date(t.dueDate).getTime() < now && t.status?.toLowerCase() !== "completed" && t.status?.toLowerCase() !== "done" && t.status?.toLowerCase() !== "cancelled"
+    )
+    .sort((a, b) => {
+      if (sortBy === "priority") return rankOf(a) - rankOf(b);
+      if (sortBy === "dueDate") return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "");
+      return 0;
+    });
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -89,7 +103,7 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
                   </td>
 
                   <td className="py-5">
-                    <div className={`flex items-center gap-2 text-sm font-medium ${urgencyStyle(task.priority)}`}>
+                    <div className={`py-5 text-sm font-medium capitalize ${urgencyStyle(task.priority)}`}>
                       {urgencyLabel(task.priority)}
                     </div>
                   </td>

@@ -12,6 +12,22 @@ export default function FocusTodayCard({
 
   const displayTasks = localTasks || tasks;
 
+    // FOCUS TODAY ONLY: show tasks due today.
+  // Old/overdue tasks, future tasks and tasks without a due date are excluded.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const isDueToday = (task) => {
+    const due = task.dueDate || task.due_date || null;
+    if (!due) return false;
+    const dueDate = new Date(due);
+    if (Number.isNaN(dueDate.getTime())) return false;
+    dueDate.setHours(0, 0, 0, 0);
+    return dueDate.getTime() === today.getTime();
+  };
+
+  const focusTodayTasks = displayTasks.filter(isDueToday);
+
   if (loading) {
     return (
       <div className="focus-card" style={{ padding: 20, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff" }}>
@@ -44,7 +60,7 @@ export default function FocusTodayCard({
     );
   }
 
-  if (!displayTasks.length) {
+    if (!focusTodayTasks.length) {
     return (
       <div className="focus-card" style={{ padding: 20, border: "1px solid #e5e7eb", borderRadius: 12, textAlign: "center", background: "#fff" }}>
         <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Focus Today</h3>
@@ -63,7 +79,7 @@ export default function FocusTodayCard({
   };
 
   // Requirement 1: Sort by Blocked tasks first -> Priority -> Due Date
-  const sorted = [...displayTasks].sort((a, b) => {
+    const sorted = [...focusTodayTasks].sort((a, b) => {
     const statusA = (a.status || "todo").toLowerCase();
     const statusB = (b.status || "todo").toLowerCase();
 
