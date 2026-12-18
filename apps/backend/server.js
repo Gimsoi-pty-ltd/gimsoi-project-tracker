@@ -5,6 +5,7 @@ import morgan from "morgan";
 import cors from "cors";
 import helmet from "helmet";
 import methodOverride from "method-override";
+
 import authRoutes from "./routes/auth.route.js";
 import tasksRoutes from "./routes/task.route.js";
 import clientRoutes from "./routes/client.route.js";
@@ -22,20 +23,33 @@ import activityRoutes from "./routes/activity.route.js";
 import zohoRoutes from "./routes/zoho.route.js";
 import employeeRoutes from "./routes/employee.route.js";
 import notificationRoutes from "./routes/notification.route.js";
+
+// Sprint 5 - Existing Intelligence API
 import intelligenceRoutes from "./routes/intelligence/intelligence.route.js";
+
+// Sprint 5 - Project Intelligence Recommendations API
+import recommendationRoutes from "./routes/recommendations/intelligence/recommendation.route.js";
+
 import { swaggerSpec } from "./lib/swagger.js";
 import swaggerUi from "swagger-ui-express";
 import { healthLimiter } from "./middleware/rate-limiter.middleware.js";
 import { ZodError } from "zod";
 import pkg from "./lib/generated/prisma/index.js";
+
 const { Prisma } = pkg;
+
 import { validateEnv } from "./utils/validateEnv.js";
-import { csrfErrorHandler, csrfProtection } from "./middleware/csrf.middleware.js";
+import {
+  csrfErrorHandler,
+  csrfProtection,
+} from "./middleware/csrf.middleware.js";
+
 import registerTestingRoutes from "./utils/registerTestingRoutes.js";
 
 dotenv.config();
 
 validateEnv();
+
 // CLIENT_URL is only required in production
 if (process.env.NODE_ENV === "production" && !process.env.CLIENT_URL) {
   throw new Error(
@@ -58,25 +72,37 @@ if (process.env.NODE_ENV !== "production") {
     cors({
       origin: (origin, callback) => {
         const allowed = process.env.CLIENT_URL
-          ? process.env.CLIENT_URL.split(',').map(u => u.trim())
+          ? process.env.CLIENT_URL.split(",").map((u) => u.trim())
           : ["http://localhost:5173", "http://127.0.0.1:5173"];
+
         if (!origin) return callback(null, true);
         if (allowed.includes(origin)) return callback(null, true);
-        return callback(new Error(`CORS: origin '${origin}' is not allowed`));
+
+        return callback(
+          new Error(`CORS: origin '${origin}' is not allowed`),
+        );
       },
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "x-csrf-token"],
-    })
+    }),
   );
 }
+
 // Middleware
 // CSRF middleware moved after auth routes (see below)
 app.use(express.json());
+
 app.use(
-  express.urlencoded({ extended: true, limit: "100kb", parameterLimit: 1000 }),
+  express.urlencoded({
+    extended: true,
+    limit: "100kb",
+    parameterLimit: 1000,
+  }),
 );
+
 app.use(cookieParser());
+
 app.use(
   methodOverride(function (req, res) {
     if (req.body && typeof req.body === "object" && "_method" in req.body) {
@@ -93,6 +119,7 @@ app.use("/api/health", healthLimiter, healthRoute);
 // Swagger UI
 const isNonProd =
   process.env.NODE_ENV !== "production" || process.env.PRODUCTION === "false";
+
 if (isNonProd) {
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   app.get("/api/docs.json", (req, res) => res.json(swaggerSpec));
@@ -102,6 +129,7 @@ if (isNonProd) {
 
 // Routes
 app.get("/api/status", (req, res) => res.json({ status: "ok" }));
+
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/tasks", tasksRoutes);
@@ -118,7 +146,14 @@ app.use("/api/activity", activityRoutes);
 app.use("/api/zoho", zohoRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/notifications", notificationRoutes);
-app.use("/api",intelligenceRoutes);
+
+// Sprint 5 - Existing Intelligence endpoints
+app.use("/api", intelligenceRoutes);
+
+// Sprint 5 - Project Recommendation endpoints
+app.use("/api", recommendationRoutes);
+
+// CSRF protection
 app.use(csrfProtection);
 
 // CSRF error handler — must be after routes
@@ -135,6 +170,7 @@ app.use((err, req, res, next) => {
     message =
       err.issues?.[0]?.message || err.errors?.[0]?.message || err.message;
   }
+
   // Semantic Mapping: Prisma Database Errors
   else if (
     err.name === "PrismaClientKnownRequestError" ||
@@ -158,12 +194,17 @@ app.use((err, req, res, next) => {
 
   if (statusCode === 500) {
     console.error("[Global Error Handler]", err);
+
     if (process.env.NODE_ENV === "production") {
-      message = "An unexpected server error occurred. Please contact support.";
+      message =
+        "An unexpected server error occurred. Please contact support.";
     }
   }
 
-  return res.status(statusCode).json({ success: false, message });
+  return res.status(statusCode).json({
+    success: false,
+    message,
+  });
 });
 
 // Test-only routes
@@ -175,20 +216,26 @@ const PORT =
 
 // Graceful Shutdown
 let server;
+
 const gracefulShutdown = async (signal) => {
   console.log(`[server] ${signal} received. Shutting down...`);
+
   server?.close(async () => {
     const { default: prisma } = await import("./lib/prisma.js");
+
     await prisma.$disconnect();
+
     console.log("[server] Clean exit.");
     process.exit(0);
   });
+
   setTimeout(() => process.exit(1), 10000);
 };
 
 process.on("unhandledRejection", (reason) => {
   console.error("[fatal] Unhandled rejection:", reason);
 });
+
 process.on("uncaughtException", (err) => {
   console.error("[fatal] Uncaught exception:", err);
   process.exit(1);
@@ -199,8 +246,10 @@ process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 (async () => {
   const prisma = (await import("./lib/prisma.js")).default;
+
   try {
     await prisma.$queryRaw`SELECT 1`;
+
     console.log("[db] Connected.");
 
     server = app.listen(PORT, "0.0.0.0", () => {
@@ -217,6 +266,7 @@ process.on("SIGINT", () => gracefulShutdown("SIGINT"));
         `     Check DATABASE_URL in your .env file.\n` +
         `     Reason: ${err.message}\n`,
     );
+
     process.exit(1);
   }
 })();
