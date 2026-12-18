@@ -6,6 +6,7 @@ import { useTaskStore } from "../../store/taskStore";
 const urgencyStyle = (priority) => {
   switch ((priority || "").toLowerCase()) {
     case "critical":
+    case "urgent":
     case "high":
       return "text-red-500";
     case "medium":
@@ -19,10 +20,13 @@ const urgencyStyle = (priority) => {
 
 const urgencyLabel = (priority) => {
   switch ((priority || "").toLowerCase()) {
-    case "critical": return "Critical";
-    case "high": return "High";
+    case "critical":
+      case "high":
+    case "urgent":
+      return "Urgent";
+    //case "high": return "High";
     case "medium": return "Moderate";
-    case "low": return "Minor";
+    case "low": return "low";
     default: return priority || "—";
   }
 };
@@ -41,7 +45,7 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
 
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
   const now = Date.now();
-  const PRIORITY_RANK = { URGENT: 0, CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const PRIORITY_RANK = { URGENT: 0,  MEDIUM: 1, LOW: 2 };
   const rankOf = (t) => PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
 
   const overdueTasks = taskSource
@@ -99,7 +103,7 @@ const activeSprintTasks = useProjectStore((state) => state.activeSprint?.tasks ?
                   </td>
 
                   <td className="py-5">
-                    <div className={`flex items-center gap-2 text-sm font-medium ${urgencyStyle(task.priority)}`}>
+                    <div className={`py-5 text-sm font-medium capitalize ${urgencyStyle(task.priority)}`}>
                       {urgencyLabel(task.priority)}
                     </div>
                   </td>

@@ -80,9 +80,9 @@ function TasksPageContent() {
   );
   const taskSource = activeSprintTasks.length > 0 ? activeSprintTasks : tasks;
 
-  // WL-02: sort tasks by priority (Urgent -> High -> Medium -> Low)
+  // WL-02: sort tasks by priority (Urgent -> Medium -> Low)
   const [sortBy, setSortBy] = useState("priority");
-  const PRIORITY_RANK = { URGENT: 0, CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const PRIORITY_RANK = { URGENT: 0, MEDIUM: 1, LOW: 2 };
   const rankOf = (t) =>
     PRIORITY_RANK[(t.priority || "").toString().toUpperCase()] ?? 4;
 

@@ -7,6 +7,7 @@ const urgencyStyle = (priority) => {
   switch ((priority || "").toLowerCase()) {
     case "critical":
     case "high":
+    case "urgent":
       return "text-red-500";
     case "medium":
       return "text-yellow-600";
@@ -16,7 +17,20 @@ const urgencyStyle = (priority) => {
       return "text-gray-600";
   }
 };
-
+const urgencyLabel = (priority) => {
+  switch ((priority || "").toLowerCase()) {
+    case "critical":
+    case "urgent":
+    case "high":
+      return "Urgent";
+    case "medium":
+      return "Moderate";
+    case "low":
+      return "Low";
+    default:
+      return priority || "—";
+  }
+};
 const getAssignee = (task) => {
   if (typeof task.assignee === "string") return task.assignee;
   return task.assignee?.fullName || task.assignedTo?.fullName || "Unassigned";
@@ -107,8 +121,8 @@ export default function BlockedTasks() {
                   </span>
                 </td>
                 <td className={`py-5 text-sm font-medium capitalize ${urgencyStyle(task.priority)}`}>
-                  {task.priority || "—"}
-                </td>
+             {urgencyLabel(task.priority)}
+              </td>
                 <td className="py-5 text-sm text-gray-600">{getAssignee(task)}</td>
               </tr>
             ))}
